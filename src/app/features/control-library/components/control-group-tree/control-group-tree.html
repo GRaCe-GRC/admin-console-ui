@@ -1,32 +1,48 @@
 @if (nodes().length === 0 && ungroupedCount() === 0) {
-  <p class="state" data-testid="groups-empty">No control groups yet.</p>
+  <p class="state" data-testid="groups-empty">No control groups yet. Use the + button to add one.</p>
 } @else {
   <ul class="tree" aria-label="Control groups">
     @for (node of nodes(); track node.group.id) {
       <li [style.padding-left.px]="node.depth * 22" [attr.data-testid]="'group-' + node.group.groupRef">
-        <a
-          class="node"
-          [routerLink]="['/control-library', node.group.id]"
-          [attr.aria-current]="node.group.id === selectedId() ? 'page' : null"
-        >
-          <span class="node-head">
-            <span class="tag">{{ node.group.groupRef }}</span>
-            <span class="heading">{{ node.group.title }}</span>
-          </span>
-          <span class="count-chip" [attr.aria-label]="node.count + (node.count === 1 ? ' control' : ' controls')">{{ node.count }}</span>
-        </a>
+        <div class="node" [class.selected]="node.group.id === selectedId()">
+          <a
+            class="node-link"
+            [routerLink]="['/control-library', node.group.id]"
+            [attr.aria-current]="node.group.id === selectedId() ? 'page' : null"
+          >
+            <span class="node-head">
+              <span class="tag">{{ node.group.groupRef }}</span>
+              <span class="heading">{{ node.group.title }}</span>
+            </span>
+            <span class="count-chip" [attr.aria-label]="node.count + (node.count === 1 ? ' control' : ' controls')">{{ node.count }}</span>
+          </a>
+          <button
+            class="icon-btn"
+            type="button"
+            title="Delete"
+            [attr.aria-label]="'Delete ' + node.group.groupRef + ' ' + node.group.title"
+            [attr.data-testid]="'delete-group-' + node.group.groupRef"
+            (click)="remove.emit(node.group)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+            </svg>
+          </button>
+        </div>
       </li>
     }
     @if (ungroupedCount() > 0) {
       <li class="ungrouped" data-testid="group-ungrouped">
-        <a class="node" [routerLink]="['/control-library', ungrouped]" [attr.aria-current]="selectedId() === ungrouped ? 'page' : null">
-          <span class="node-head">
-            <span class="heading">Ungrouped controls</span>
-          </span>
-          <span class="count-chip" [attr.aria-label]="ungroupedCount() + (ungroupedCount() === 1 ? ' control' : ' controls')">{{
-            ungroupedCount()
-          }}</span>
-        </a>
+        <div class="node" [class.selected]="selectedId() === ungrouped">
+          <a class="node-link" [routerLink]="['/control-library', ungrouped]" [attr.aria-current]="selectedId() === ungrouped ? 'page' : null">
+            <span class="node-head">
+              <span class="heading">Ungrouped controls</span>
+            </span>
+            <span class="count-chip" [attr.aria-label]="ungroupedCount() + (ungroupedCount() === 1 ? ' control' : ' controls')">{{
+              ungroupedCount()
+            }}</span>
+          </a>
+        </div>
       </li>
     }
   </ul>

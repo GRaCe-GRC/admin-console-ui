@@ -1,0 +1,73 @@
+<div class="band"></div>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <div>
+      <h2 id="control-group-create-title">New control group</h2>
+      <p>Groups organise the control library, like families in a catalog.</p>
+    </div>
+    <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="field" [class.invalid]="fieldError('parentGroupId')">
+      <label for="control-group-parent">Parent group <small>(optional)</small></label>
+      <select id="control-group-parent" formControlName="parentGroupId" name="parentGroupId">
+        <option value="">Top level</option>
+        @for (row of groups(); track row.group.id) {
+          <option [value]="row.group.id">{{ indent(row) }}{{ row.group.groupRef }} · {{ row.group.title }}</option>
+        }
+      </select>
+      @if (fieldError('parentGroupId'); as message) {
+        <span class="err" data-testid="parentGroupId-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('groupRef')">
+      <label for="control-group-ref">Reference</label>
+      <input
+        #refInput
+        id="control-group-ref"
+        formControlName="groupRef"
+        name="groupRef"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. SC"
+        [attr.aria-invalid]="fieldError('groupRef') ? true : null"
+        [attr.aria-describedby]="fieldError('groupRef') ? 'control-group-ref-error' : null"
+      />
+      @if (fieldError('groupRef'); as message) {
+        <span class="err" id="control-group-ref-error" data-testid="groupRef-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('title')">
+      <label for="control-group-title">Title</label>
+      <input
+        id="control-group-title"
+        formControlName="title"
+        name="title"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. System and Communications Protection"
+        [attr.aria-invalid]="fieldError('title') ? true : null"
+        [attr.aria-describedby]="fieldError('title') ? 'control-group-title-error' : null"
+      />
+      @if (fieldError('title'); as message) {
+        <span class="err" id="control-group-title-error" data-testid="title-error">{{ message }}</span>
+      }
+    </div>
+
+    @if (formError(); as message) {
+      <p class="form-error" role="alert" data-testid="create-error">{{ message }}</p>
+    }
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()">Create control group</button>
+  </div>
+</form>

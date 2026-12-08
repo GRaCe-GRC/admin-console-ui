@@ -102,6 +102,40 @@
   }
 }
 
+.add-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: linear-gradient(135deg, var(--green-2), var(--green));
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(15, 123, 95, 0.32);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(15, 123, 95, 0.4);
+  }
+
+  &.small {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    box-shadow: none;
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 @media (max-width: 860px) {
   .split {
     grid-template-columns: 1fr;
