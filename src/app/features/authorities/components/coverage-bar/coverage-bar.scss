@@ -35,6 +35,19 @@ b {
   }
 }
 
+:host(.big) {
+  display: block;
+
+  .cov {
+    grid-template-columns: minmax(120px, 1fr) auto;
+    width: 100%;
+  }
+
+  .bar {
+    height: 10px;
+  }
+}
+
 .hint {
   color: var(--muted);
   font-size: 0.85rem;

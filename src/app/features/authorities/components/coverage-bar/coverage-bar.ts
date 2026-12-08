@@ -5,9 +5,11 @@ import { DashboardCoverage } from '../../../../core/dashboard/dashboard';
   selector: 'app-coverage-bar',
   templateUrl: './coverage-bar.html',
   styleUrl: './coverage-bar.scss',
+  host: { '[class.big]': 'big()' },
 })
 export class CoverageBar {
   readonly coverage = input.required<DashboardCoverage>();
+  readonly big = input(false);
 
   protected readonly percent = computed(() => {
     const { mapped, total } = this.coverage();

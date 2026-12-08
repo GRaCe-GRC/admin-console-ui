@@ -7,8 +7,20 @@ import { AuthoritiesDashboard } from './features/authorities/pages/authorities-d
 import { AuthorityPage } from './features/authorities/pages/authority-page/authority-page';
 import { ControlLibraryPage } from './features/control-library/pages/control-library-page/control-library-page';
 import { ControlPage } from './features/control-library/pages/control-page/control-page';
+import { FrameworkPage } from './features/authorities/pages/framework-page/framework-page';
 
 describe('appConfig routes', () => {
+  const framework = {
+    id: '7a6b5c4d-0000-4000-8000-000000000001',
+    name: 'Digital Operational Resilience Act',
+    shortName: 'DORA',
+    citation: null,
+    enabled: true,
+    createdAt: '2026-10-02T09:00:00Z',
+    createdBy: 'admin-console',
+    coverage: { mapped: 0, total: 0 },
+    files: [],
+  };
   const authority = {
     id: '3f2c1a9e-7d4b-4e8a-9c1f-2b6d5e8a7c40',
     name: 'European Banking Authority',
@@ -16,7 +28,7 @@ describe('appConfig routes', () => {
     enabled: true,
     createdAt: '2026-10-01T10:15:30Z',
     createdBy: 'admin-console',
-    frameworks: [],
+    frameworks: [framework],
   };
 
   const group = {
@@ -85,5 +97,13 @@ describe('appConfig routes', () => {
     await harness.navigateByUrl(`/controls/${group.controls[0].id}`, ControlPage);
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('AC-2 Account Management');
+  });
+
+  it('opens the framework page with the id from the URL', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/frameworks/${framework.id}`, FrameworkPage);
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Digital Operational Resilience Act');
   });
 });

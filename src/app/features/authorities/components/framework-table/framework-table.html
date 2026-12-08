@@ -18,7 +18,7 @@
         @for (framework of frameworks(); track framework.id) {
           <tr>
             <td>
-              <span class="name">{{ framework.name }}</span>
+              <a class="name" [routerLink]="['/frameworks', framework.id]" [attr.data-testid]="'open-' + shortId(framework)">{{ framework.name }}</a>
               @if (framework.citation) {
                 <span class="sub">{{ framework.citation }}</span>
               }
