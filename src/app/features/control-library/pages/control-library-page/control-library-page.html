@@ -25,8 +25,18 @@
             Groups
             <small data-testid="group-count">{{ groupCount() }}</small>
           </div>
+          <button class="add-btn small" type="button" aria-label="New control group" title="New control group" data-testid="add-group" (click)="openGroupCreate()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
         </div>
-        <app-control-group-tree [groups]="groups()" [selectedId]="selectedId()" [ungroupedCount]="ungroupedRows().length" />
+        <app-control-group-tree
+          [groups]="groups()"
+          [selectedId]="selectedId()"
+          [ungroupedCount]="ungroupedRows().length"
+          (remove)="askToDeleteGroup($event)"
+        />
       </section>
 
       <section class="card" aria-labelledby="controls-title">
@@ -35,9 +45,51 @@
             <span data-testid="controls-title">{{ tableTitle() }}</span>
             <small data-testid="control-count">{{ controlCount() }}</small>
           </div>
+          @if (canAddControl()) {
+            <button class="add-btn" type="button" aria-label="New control" title="New control" data-testid="add-control" (click)="openControlCreate()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+          }
         </div>
-        <app-control-table [rows]="rows()" [emptyText]="emptyText()" />
+        <app-control-table [rows]="rows()" [emptyText]="emptyText()" (remove)="askToDeleteControl($event)" />
       </section>
     </div>
   }
+
+  <dialog #groupDialog class="dialog" aria-labelledby="control-group-create-title" data-testid="group-dialog">
+    <app-control-group-form
+      [groups]="groups()"
+      [submitting]="submitting()"
+      [serverErrors]="groupFieldErrors()"
+      [formError]="groupError()"
+      (create)="createGroup($event)"
+      (cancelled)="closeGroupCreate()"
+    />
+  </dialog>
+
+  <dialog #controlDialog class="dialog" aria-labelledby="control-create-title" data-testid="control-dialog">
+    <app-control-form
+      [groupLabel]="groupLabel()"
+      [parents]="rows()"
+      [submitting]="submitting()"
+      [serverErrors]="controlFieldErrors()"
+      [formError]="controlError()"
+      (create)="createControl($event)"
+      (cancelled)="closeControlCreate()"
+    />
+  </dialog>
+
+  <dialog #deleteDialog class="dialog" aria-labelledby="library-delete-title" data-testid="delete-dialog">
+    <app-library-delete-dialog
+      [heading]="deleteHeading()"
+      [name]="deleteName()"
+      [blocked]="deleteBlocked()"
+      [deleting]="deleting()"
+      [error]="deleteError()"
+      (confirmed)="delete()"
+      (cancelled)="closeDelete()"
+    />
+  </dialog>
 </div>

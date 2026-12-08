@@ -1,4 +1,5 @@
-import { Component, input } from '@angular/core';
+import { Component, input, output } from '@angular/core';
+import { DashboardControl } from '../../../../core/dashboard/dashboard';
 import { ControlRow } from '../../models/control-tree';
 
 @Component({
@@ -9,6 +10,7 @@ import { ControlRow } from '../../models/control-tree';
 export class ControlTable {
   readonly rows = input.required<ControlRow[]>();
   readonly emptyText = input('');
+  readonly remove = output<DashboardControl>();
 
   protected mappedLabel(row: ControlRow): string {
     const count = row.control.mappedRequirements.length;

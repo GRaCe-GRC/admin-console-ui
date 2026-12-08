@@ -1,0 +1,90 @@
+<div class="band"></div>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <div>
+      <h2 id="control-create-title">New control</h2>
+      <p data-testid="control-form-sub">{{ groupLabel() ? 'In ' + groupLabel() + '.' : 'Not in a group.' }}</p>
+    </div>
+    <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="body">
+    @if (parents().length > 0) {
+      <div class="field" [class.invalid]="fieldError('parentControlId')">
+        <label for="control-parent">Enhancement of <small>(optional)</small></label>
+        <select id="control-parent" formControlName="parentControlId" name="parentControlId">
+          <option value="">None: a control of its own</option>
+          @for (row of parents(); track row.control.id) {
+            <option [value]="row.control.id">{{ indent(row) }}{{ row.control.controlRef }} {{ row.control.title }}</option>
+          }
+        </select>
+        @if (fieldError('parentControlId'); as message) {
+          <span class="err" data-testid="parentControlId-error">{{ message }}</span>
+        }
+      </div>
+    }
+
+    <div class="field" [class.invalid]="fieldError('controlRef')">
+      <label for="control-ref">Reference</label>
+      <input
+        #refInput
+        id="control-ref"
+        formControlName="controlRef"
+        name="controlRef"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. AC-17"
+        [attr.aria-invalid]="fieldError('controlRef') ? true : null"
+        [attr.aria-describedby]="fieldError('controlRef') ? 'control-ref-error' : null"
+      />
+      @if (fieldError('controlRef'); as message) {
+        <span class="err" id="control-ref-error" data-testid="controlRef-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('title')">
+      <label for="control-title">Title</label>
+      <input
+        id="control-title"
+        formControlName="title"
+        name="title"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. Remote Access"
+        [attr.aria-invalid]="fieldError('title') ? true : null"
+        [attr.aria-describedby]="fieldError('title') ? 'control-title-error' : null"
+      />
+      @if (fieldError('title'); as message) {
+        <span class="err" id="control-title-error" data-testid="title-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('statement')">
+      <label for="control-statement">Statement <small>(optional)</small></label>
+      <textarea
+        id="control-statement"
+        formControlName="statement"
+        name="statement"
+        placeholder="What the control requires"
+        [attr.aria-invalid]="fieldError('statement') ? true : null"
+        [attr.aria-describedby]="fieldError('statement') ? 'control-statement-error' : null"
+      ></textarea>
+      @if (fieldError('statement'); as message) {
+        <span class="err" id="control-statement-error" data-testid="statement-error">{{ message }}</span>
+      }
+    </div>
+
+    @if (formError(); as message) {
+      <p class="form-error" role="alert" data-testid="create-error">{{ message }}</p>
+    }
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()">Create control</button>
+  </div>
+</form>

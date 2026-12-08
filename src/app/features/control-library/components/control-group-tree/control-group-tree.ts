@@ -1,5 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DashboardControlGroup } from '../../../../core/dashboard/dashboard';
 import { GroupRow, UNGROUPED, controlRows } from '../../models/control-tree';
 
 @Component({
@@ -12,6 +13,7 @@ export class ControlGroupTree {
   readonly groups = input.required<GroupRow[]>();
   readonly selectedId = input<string | null>(null);
   readonly ungroupedCount = input(0);
+  readonly remove = output<DashboardControlGroup>();
 
   protected readonly ungrouped = UNGROUPED;
   protected readonly nodes = computed(() =>

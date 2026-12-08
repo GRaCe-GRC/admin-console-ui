@@ -4,7 +4,7 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
-> frameworks) and the control library at `/control-library` (groups and controls), loaded from
+> frameworks) and the control library at `/control-library` (groups and controls; create and delete them), loaded from
 > `GET /api/dashboard`.
 
 ## Stack
@@ -73,12 +73,22 @@ authorities):
   Controls without a group are listed under **Ungrouped controls** at the end of the tree
   (`/control-library/ungrouped`), shown only when there are some. An unknown id shows "Group not
   found"
+- `+` on the groups card creates a group (optional parent group, reference and title, at most 255
+  characters each) → `POST /api/dashboard/control-groups`; the new group is then selected
+- `+` on the controls card creates a control in the selected group, or without a group from
+  **Ungrouped controls** (optionally an enhancement of one of its controls; reference and title
+  required, statement optional) → `POST /api/dashboard/controls`. In both forms field errors (`400`)
+  are shown next to the fields and a duplicate reference (`409`) shows the server's message
+- Delete on a group or a control (`DELETE /api/dashboard/control-groups/{id}`,
+  `DELETE /api/dashboard/controls/{id}`) asks to confirm. A group with child groups or controls, or a
+  control with enhancements, cannot be deleted: the dialog says so instead of offering Delete, and a
+  `409` from the server shows its message
 
 The data comes from one call, `GET /api/dashboard`, which returns the whole tree (authorities,
 frameworks, files, requirements, coverage, mappings and the control library). `DashboardStore`
 loads it once and every page reads it from there; after each create or delete the page calls
-`reload()`. Writes go to their own endpoints (`POST`/`DELETE /api/dashboard/authorities` and
-`/api/dashboard/frameworks`).
+`reload()`. Writes go to their own endpoints (`POST`/`DELETE /api/dashboard/authorities`,
+`/api/dashboard/frameworks`, `/api/dashboard/control-groups` and `/api/dashboard/controls`).
 
 ## Project structure
 Code is grouped by feature. Each component has its own folder with `.ts`, `.html`, `.scss` and
@@ -117,11 +127,17 @@ src/
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
         └── control-library/
             ├── control-library.routes.ts       feature routes (lazy-loaded at /control-library): '' and ':groupId'
-            ├── models/control-tree.ts          groups and controls flattened in tree order, with their depth
-            ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls
+            ├── models/                         control-tree (groups and controls in tree order, with their depth),
+            │                                   CreateControlGroupRequest, CreateControlRequest
+            ├── data-access/control-group-api.ts  POST and DELETE /api/dashboard/control-groups
+            ├── data-access/control-api.ts      POST and DELETE /api/dashboard/controls
+            ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls, dialogs
             └── components/
-                ├── control-group-tree/         presentational: the groups, a link per group, control counts
-                └── control-table/              presentational: the controls and their enhancements
+                ├── control-group-tree/         presentational: the groups, a link and a delete action per group
+                ├── control-table/              presentational: the controls and their enhancements, a delete action
+                ├── control-group-form/         presentational: the group create form and its validation
+                ├── control-form/               presentational: the control create form and its validation
+                └── library-delete-dialog/      presentational: the delete confirmation for groups and controls
 ```
 
 Colours, fonts and shadows are CSS custom properties in `styles.scss`, with dark values under

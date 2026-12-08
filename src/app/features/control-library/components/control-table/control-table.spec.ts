@@ -55,19 +55,31 @@ describe('ControlTable', () => {
   it('shows the ref, title, statement and mapped requirements of each control', () => {
     render([ac6]);
 
-    expect(Array.from(element.querySelectorAll('thead th')).map((cell) => cell.textContent?.trim())).toEqual(['Ref', 'Control', 'Statement', 'Mapped to']);
-    expect(cells('control-AC-6')).toEqual(['AC-6', 'Least Privilege', 'Employ the principle of least privilege.', '2 requirements']);
+    expect(Array.from(element.querySelectorAll('thead th')).map((cell) => cell.textContent?.trim())).toEqual(['Ref', 'Control', 'Statement', 'Mapped to', 'Actions']);
+    expect(cells('control-AC-6')).toEqual(['AC-6', 'Least Privilege', 'Employ the principle of least privilege.', '2 requirements', '']);
     expect(element.querySelector('[data-testid="control-AC-6"] .clamp')?.getAttribute('title')).toBe('Employ the principle of least privilege.');
   });
 
   it('indents enhancements under their control and names it', () => {
     render([ac6]);
 
-    expect(cells('control-AC-6(1)')).toEqual(['AC-6(1)', 'Authorize Access to Security FunctionsEnhancement of AC-6', 'No statement', '1 requirement']);
+    expect(cells('control-AC-6(1)')).toEqual(['AC-6(1)', 'Authorize Access to Security FunctionsEnhancement of AC-6', 'No statement', '1 requirement', '']);
     expect(element.querySelector('[data-testid="control-AC-6(1)"] .sub')?.textContent?.trim()).toBe('Enhancement of AC-6');
     expect(element.querySelector<HTMLElement>('[data-testid="control-AC-6"] .ref')!.style.paddingLeft).toBe('18px');
     expect(element.querySelector<HTMLElement>('[data-testid="control-AC-6(1)"] .ref')!.style.paddingLeft).toBe('38px');
     expect(element.querySelector('[data-testid="control-AC-6"] .sub')).toBeNull();
+  });
+
+  it('emits the control to delete from its delete button', () => {
+    render([ac6]);
+    const removed: DashboardControl[] = [];
+    fixture.componentInstance.remove.subscribe((control) => removed.push(control));
+
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="delete-control-AC-6(1)"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Delete AC-6(1)');
+    button.click();
+
+    expect(removed).toEqual([ac61]);
   });
 
   it('shows the empty text without controls', () => {

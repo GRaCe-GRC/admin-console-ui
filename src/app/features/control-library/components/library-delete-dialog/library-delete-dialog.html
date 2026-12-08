@@ -1,0 +1,36 @@
+<div class="head">
+  <div>
+    <h2 id="library-delete-title">{{ heading() }}</h2>
+    @if (name(); as current) {
+      @if (blocked()) {
+        <p data-testid="library-delete-text"><b>{{ current }}</b></p>
+      } @else {
+        <p data-testid="library-delete-text"><b>{{ current }}</b> will be removed from the control library. This cannot be undone.</p>
+      }
+    }
+  </div>
+  <button class="close" type="button" aria-label="Close" data-testid="library-delete-close" (click)="cancelled.emit()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  </button>
+</div>
+
+@if (blocked(); as message) {
+  <p class="notice warn" data-testid="library-delete-blocked">{{ message }}</p>
+}
+
+@if (error(); as message) {
+  <p class="form-error" role="alert" data-testid="library-delete-error">{{ message }}</p>
+}
+
+<div class="foot">
+  @if (blocked()) {
+    <button class="btn" type="button" data-testid="cancel-library-delete" (click)="cancelled.emit()">Close</button>
+  } @else {
+    <button class="btn" type="button" data-testid="cancel-library-delete" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn danger" type="button" data-testid="confirm-library-delete" [disabled]="deleting() || !name()" (click)="confirmed.emit()">
+      Delete
+    </button>
+  }
+</div>

@@ -72,6 +72,7 @@ describe('ControlGroupTree', () => {
     expect(node('group-AC').querySelector('a')?.getAttribute('href')).toBe('/control-library/g-ac');
     expect(node('group-AC.1').querySelector('a')?.getAttribute('aria-current')).toBe('page');
     expect(element.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
+    expect(node('group-AC.1').querySelector('.node')?.classList).toContain('selected');
   });
 
   it('adds an entry for the ungrouped controls when there are some', () => {
@@ -93,8 +94,27 @@ describe('ControlGroupTree', () => {
   it('shows an empty state without groups or ungrouped controls', () => {
     render([]);
 
-    expect(node('groups-empty').textContent?.trim()).toBe('No control groups yet.');
+    expect(node('groups-empty').textContent?.trim()).toBe('No control groups yet. Use the + button to add one.');
     expect(element.querySelector('.tree')).toBeNull();
+  });
+
+  it('emits the group to delete from its delete button', () => {
+    render([ac, ia]);
+    const removed: DashboardControlGroup[] = [];
+    fixture.componentInstance.remove.subscribe((group) => removed.push(group));
+
+    const button = node('delete-group-AC.1') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('Delete AC.1 Account policies');
+    button.click();
+
+    expect(removed).toEqual([ac1]);
+    expect(node('group-ungrouped')).toBeNull();
+  });
+
+  it('offers no delete button for the ungrouped entry', () => {
+    render([], null, 1);
+
+    expect(node('group-ungrouped').querySelector('button')).toBeNull();
   });
 
   it('shows only the ungrouped entry when there are no groups', () => {
