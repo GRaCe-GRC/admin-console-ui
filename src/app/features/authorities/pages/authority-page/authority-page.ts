@@ -6,25 +6,31 @@ import { DashboardFramework } from '../../../../core/dashboard/dashboard';
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { AuthorityForm } from '../../components/authority-form/authority-form';
 import { FrameworkDeleteDialog } from '../../components/framework-delete-dialog/framework-delete-dialog';
 import { FrameworkForm } from '../../components/framework-form/framework-form';
 import { FrameworkTable } from '../../components/framework-table/framework-table';
+import { AuthorityApi } from '../../data-access/authority-api';
 import { FrameworkApi } from '../../data-access/framework-api';
-import { CreateFrameworkRequest } from '../../models/framework';
+import { UpdateAuthorityRequest } from '../../models/authority';
+import { CreateFrameworkRequest, UpdateFrameworkRequest } from '../../models/framework';
 
 @Component({
   selector: 'app-authority-page',
-  imports: [DatePipe, FrameworkDeleteDialog, FrameworkForm, FrameworkTable, RouterLink],
+  imports: [AuthorityForm, DatePipe, FrameworkDeleteDialog, FrameworkForm, FrameworkTable, RouterLink],
   templateUrl: './authority-page.html',
   styleUrl: './authority-page.scss',
 })
 export class AuthorityPage implements OnInit {
   private readonly api = inject(FrameworkApi);
+  private readonly authorityApi = inject(AuthorityApi);
   private readonly store = inject(DashboardStore);
   private readonly notifications = inject(Notifications);
   private readonly frameworkForm = viewChild(FrameworkForm);
   private readonly createDialog = viewChild<ElementRef<HTMLDialogElement>>('createDialog');
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
+  private readonly authorityForm = viewChild(AuthorityForm);
+  private readonly authorityDialog = viewChild<ElementRef<HTMLDialogElement>>('authorityDialog');
 
   readonly id = input.required<string>();
 
@@ -38,6 +44,12 @@ export class AuthorityPage implements OnInit {
     return `${count} ${count === 1 ? 'framework' : 'frameworks'}`;
   });
 
+  protected readonly editingAuthority = signal<UpdateAuthorityRequest | null>(null);
+  protected readonly authoritySubmitting = signal(false);
+  protected readonly authorityError = signal<string | null>(null);
+  protected readonly authorityServerErrors = signal<Record<string, string> | null>(null);
+
+  protected readonly editing = signal<DashboardFramework | null>(null);
   protected readonly submitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string> | null>(null);
@@ -53,7 +65,54 @@ export class AuthorityPage implements OnInit {
     this.store.load();
   }
 
+  protected openAuthorityEdit(): void {
+    const authority = this.authority();
+    if (!authority) {
+      return;
+    }
+    this.editingAuthority.set({ name: authority.name, jurisdiction: authority.jurisdiction, enabled: authority.enabled });
+    this.authorityError.set(null);
+    this.authorityServerErrors.set(null);
+    this.authorityForm()?.reset();
+    this.authorityDialog()?.nativeElement.showModal();
+    this.authorityForm()?.focus();
+  }
+
+  protected closeAuthorityEdit(): void {
+    this.authorityDialog()?.nativeElement.close();
+  }
+
+  protected saveAuthority(request: UpdateAuthorityRequest): void {
+    this.authoritySubmitting.set(true);
+    this.authorityError.set(null);
+    this.authorityServerErrors.set(null);
+    this.authorityApi.update(this.id(), request).subscribe({
+      next: () => {
+        this.authoritySubmitting.set(false);
+        this.closeAuthorityEdit();
+        this.notifications.show('Authority saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.authoritySubmitting.set(false);
+        const fieldErrors = fieldErrorsOf(error);
+        if (fieldErrors) {
+          this.authorityServerErrors.set(fieldErrors);
+          this.authorityError.set('Check the highlighted fields.');
+        } else if (error.status === 404) {
+          this.authorityError.set('This authority no longer exists. The page has been refreshed.');
+          this.store.reload();
+        } else if (error.status === 409) {
+          this.authorityError.set(detailOf(error) ?? 'An authority with this name already exists.');
+        } else {
+          this.authorityError.set('The authority could not be saved. Try again later.');
+        }
+      },
+    });
+  }
+
   protected openCreate(): void {
+    this.editing.set(null);
     this.clearCreateErrors();
     this.frameworkForm()?.reset();
     this.createDialog()?.nativeElement.showModal();
@@ -73,6 +132,35 @@ export class AuthorityPage implements OnInit {
         this.closeCreate();
         this.frameworkForm()?.reset();
         this.notifications.show('Framework created');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        this.showServerError(error);
+      },
+    });
+  }
+
+  protected openEdit(framework: DashboardFramework): void {
+    this.editing.set(framework);
+    this.clearCreateErrors();
+    this.frameworkForm()?.reset();
+    this.createDialog()?.nativeElement.showModal();
+    this.frameworkForm()?.focus();
+  }
+
+  protected save(request: UpdateFrameworkRequest): void {
+    const framework = this.editing();
+    if (!framework) {
+      return;
+    }
+    this.submitting.set(true);
+    this.clearCreateErrors();
+    this.api.update(framework.id, request).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.closeCreate();
+        this.notifications.show('Framework saved');
         this.store.reload();
       },
       error: (error: HttpErrorResponse) => {
@@ -129,12 +217,14 @@ export class AuthorityPage implements OnInit {
       this.serverErrors.set(fieldErrors);
       this.createError.set('Check the highlighted fields.');
     } else if (error.status === 404) {
-      this.createError.set('This authority no longer exists.');
+      this.createError.set(
+        this.editing() ? 'This framework no longer exists. The list has been refreshed.' : 'This authority no longer exists.',
+      );
       this.store.reload();
     } else if (error.status === 409) {
       this.createError.set(detailOf(error) ?? 'This authority already has a framework with this name.');
     } else {
-      this.createError.set('The framework could not be created. Try again later.');
+      this.createError.set(`The framework could not be ${this.editing() ? 'saved' : 'created'}. Try again later.`);
     }
   }
 }

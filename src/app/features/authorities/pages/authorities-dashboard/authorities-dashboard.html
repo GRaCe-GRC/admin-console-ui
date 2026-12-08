@@ -26,16 +26,18 @@
         </svg>
       </button>
     </div>
-    <app-authority-table [authorities]="authorities()" [loading]="loading()" (remove)="askToDelete($event)" />
+    <app-authority-table [authorities]="authorities()" [loading]="loading()" (edit)="openEdit($event)" (remove)="askToDelete($event)" />
   </section>
 </div>
 
 <dialog #createDialog class="dialog" aria-labelledby="create-title" data-testid="create-dialog">
   <app-authority-form
+    [current]="editing()"
     [submitting]="submitting()"
     [serverErrors]="serverErrors()"
     [formError]="createError()"
     (create)="create($event)"
+    (save)="save($event)"
     (cancelled)="closeCreate()"
   />
 </dialog>

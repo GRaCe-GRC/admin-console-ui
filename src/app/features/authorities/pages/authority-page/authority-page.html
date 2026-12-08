@@ -21,8 +21,15 @@
     </section>
   } @else if (authority(); as current) {
     <div class="page-head">
-      <div class="eyebrow">Authority</div>
-      <h1>{{ current.name }}</h1>
+      <div>
+        <div class="eyebrow">Authority</div>
+        <h1>{{ current.name }}</h1>
+      </div>
+      <button class="icon-btn" type="button" title="Edit" [attr.aria-label]="'Edit ' + current.name" data-testid="edit-authority" (click)="openAuthorityEdit()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      </button>
     </div>
 
     <dl class="summary" data-testid="summary">
@@ -58,17 +65,30 @@
           </svg>
         </button>
       </div>
-      <app-framework-table [frameworks]="frameworks()" (remove)="askToDelete($event)" />
+      <app-framework-table [frameworks]="frameworks()" (edit)="openEdit($event)" (remove)="askToDelete($event)" />
     </section>
 
     <dialog #createDialog class="dialog" aria-labelledby="framework-create-title" data-testid="create-dialog">
       <app-framework-form
         [authorityName]="current.name"
+        [current]="editing()"
         [submitting]="submitting()"
         [serverErrors]="serverErrors()"
         [formError]="createError()"
         (create)="create($event)"
+        (save)="save($event)"
         (cancelled)="closeCreate()"
+      />
+    </dialog>
+
+    <dialog #authorityDialog class="dialog" aria-labelledby="create-title" data-testid="authority-dialog">
+      <app-authority-form
+        [current]="editingAuthority()"
+        [submitting]="authoritySubmitting()"
+        [serverErrors]="authorityServerErrors()"
+        [formError]="authorityError()"
+        (save)="saveAuthority($event)"
+        (cancelled)="closeAuthorityEdit()"
       />
     </dialog>
 

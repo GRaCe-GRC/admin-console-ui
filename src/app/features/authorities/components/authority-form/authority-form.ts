@@ -1,7 +1,7 @@
-import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, input, output, untracked, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CURRENT_USER } from '../../../../core/auth/current-user';
-import { CreateAuthorityRequest } from '../../models/authority';
+import { CreateAuthorityRequest, UpdateAuthorityRequest } from '../../models/authority';
 
 type AuthorityField = 'name' | 'jurisdiction';
 
@@ -17,13 +17,16 @@ const REQUIRED_MESSAGES: Record<AuthorityField, string> = {
   styleUrl: './authority-form.scss',
 })
 export class AuthorityForm {
+  readonly current = input<UpdateAuthorityRequest | null>(null);
   readonly submitting = input(false);
   readonly serverErrors = input<Record<string, string> | null>(null);
   readonly formError = input<string | null>(null);
   readonly create = output<CreateAuthorityRequest>();
+  readonly save = output<UpdateAuthorityRequest>();
   readonly cancelled = output<void>();
 
   protected readonly userName = CURRENT_USER.name;
+  protected readonly editing = computed(() => this.current() !== null);
   private readonly nameInput = viewChild.required<ElementRef<HTMLInputElement>>('nameInput');
 
   protected readonly form = new FormGroup({
@@ -32,9 +35,14 @@ export class AuthorityForm {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(255)],
     }),
+    enabled: new FormControl(true, { nonNullable: true }),
   });
 
   constructor() {
+    effect(() => {
+      const current = this.current();
+      untracked(() => this.fill(current));
+    });
     effect(() => {
       for (const [field, message] of Object.entries(this.serverErrors() ?? {})) {
         const control = this.form.get(field);
@@ -45,7 +53,7 @@ export class AuthorityForm {
   }
 
   reset(): void {
-    this.form.reset();
+    this.fill(this.current());
   }
 
   focus(): void {
@@ -57,7 +65,12 @@ export class AuthorityForm {
       this.form.markAllAsTouched();
       return;
     }
-    this.create.emit(this.form.getRawValue());
+    const { name, jurisdiction, enabled } = this.form.getRawValue();
+    if (this.editing()) {
+      this.save.emit({ name, jurisdiction, enabled });
+    } else {
+      this.create.emit({ name, jurisdiction });
+    }
   }
 
   protected fieldError(field: AuthorityField): string | null {
@@ -75,5 +88,13 @@ export class AuthorityForm {
       return 'Use at most 255 characters.';
     }
     return null;
+  }
+
+  private fill(current: UpdateAuthorityRequest | null): void {
+    this.form.reset(
+      current
+        ? { name: current.name, jurisdiction: current.jurisdiction, enabled: current.enabled }
+        : { name: '', jurisdiction: '', enabled: true },
+    );
   }
 }

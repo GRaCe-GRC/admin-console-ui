@@ -2,8 +2,12 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <div class="head">
     <div>
-      <h2 id="create-title">New authority</h2>
-      <p>It is created enabled, by {{ userName }}.</p>
+      <h2 id="create-title">{{ editing() ? 'Edit authority' : 'New authority' }}</h2>
+      @if (editing()) {
+        <p>Switch it off to keep it without using it.</p>
+      } @else {
+        <p>It is created enabled, by {{ userName }}.</p>
+      }
     </div>
     <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -48,6 +52,16 @@
       }
     </div>
 
+    @if (editing()) {
+      <div class="field">
+        <span class="label">Status</span>
+        <label class="switch">
+          <input class="visually-hidden" type="checkbox" role="switch" formControlName="enabled" name="enabled" data-testid="enabled" />
+          Enabled
+        </label>
+      </div>
+    }
+
     @if (formError(); as message) {
       <p class="form-error" role="alert" data-testid="create-error">{{ message }}</p>
     }
@@ -55,6 +69,6 @@
 
   <div class="foot">
     <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
-    <button class="btn primary" type="submit" [disabled]="submitting()">Create authority</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()" data-testid="submit">{{ editing() ? 'Save' : 'Create authority' }}</button>
   </div>
 </form>

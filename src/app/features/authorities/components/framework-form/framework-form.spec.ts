@@ -1,19 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CreateFrameworkRequest } from '../../models/framework';
+import { CreateFrameworkRequest, UpdateFrameworkRequest } from '../../models/framework';
 import { FrameworkForm } from './framework-form';
 
 describe('FrameworkForm', () => {
   let fixture: ComponentFixture<FrameworkForm>;
   let element: HTMLElement;
   let created: Omit<CreateFrameworkRequest, 'authorityId'>[];
+  let saved: UpdateFrameworkRequest[];
   let cancelled: number;
 
   beforeEach(() => {
     fixture = TestBed.createComponent(FrameworkForm);
     element = fixture.nativeElement as HTMLElement;
     created = [];
+    saved = [];
     cancelled = 0;
     fixture.componentInstance.create.subscribe((request) => created.push(request));
+    fixture.componentInstance.save.subscribe((request) => saved.push(request));
     fixture.componentInstance.cancelled.subscribe(() => cancelled++);
     fixture.componentRef.setInput('authorityName', 'European Banking Authority');
     fixture.detectChanges();
@@ -107,5 +110,71 @@ describe('FrameworkForm', () => {
     const name = element.querySelector<HTMLInputElement>('#framework-name')!;
     expect(name.value).toBe('');
     expect(document.activeElement).toBe(name);
+  });
+
+  describe('in edit mode', () => {
+    const current: UpdateFrameworkRequest = {
+      name: 'Digital Operational Resilience Act',
+      shortName: 'DORA',
+      citation: 'Regulation (EU) 2022/2554',
+      enabled: true,
+    };
+
+    function edit(values: UpdateFrameworkRequest = current): void {
+      fixture.componentRef.setInput('current', values);
+      fixture.detectChanges();
+    }
+
+    function value(field: string): string {
+      return element.querySelector<HTMLInputElement>(`input[name="${field}"]`)!.value;
+    }
+
+    function enabled(): HTMLInputElement {
+      return element.querySelector<HTMLInputElement>('[data-testid="enabled"]')!;
+    }
+
+    it('has no Enabled switch when creating', () => {
+      expect(element.querySelector('[data-testid="enabled"]')).toBeNull();
+    });
+
+    it('is titled Edit framework, saves with Save and prefills the current values', () => {
+      edit();
+
+      expect(element.querySelector('#framework-create-title')?.textContent?.trim()).toBe('Edit framework');
+      expect(text('submit')).toBe('Save');
+      expect([value('name'), value('shortName'), value('citation')]).toEqual([
+        'Digital Operational Resilience Act',
+        'DORA',
+        'Regulation (EU) 2022/2554',
+      ]);
+      expect(enabled().checked).toBe(true);
+    });
+
+    it('prefills missing optional values as empty fields', () => {
+      edit({ ...current, shortName: null, citation: null, enabled: false });
+
+      expect([value('shortName'), value('citation')]).toEqual(['', '']);
+      expect(enabled().checked).toBe(false);
+    });
+
+    it('sends cleared optional fields as null and the switched status', () => {
+      edit();
+      type('shortName', ' ');
+      type('citation', '');
+      enabled().click();
+      submit();
+
+      expect(saved).toEqual([{ name: 'Digital Operational Resilience Act', shortName: null, citation: null, enabled: false }]);
+      expect(created).toEqual([]);
+    });
+
+    it('goes back to the current values on reset', () => {
+      edit();
+      type('name', 'Changed');
+      fixture.componentInstance.reset();
+      fixture.detectChanges();
+
+      expect(value('name')).toBe('Digital Operational Resilience Act');
+    });
   });
 });
