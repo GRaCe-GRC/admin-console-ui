@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { CreateMappingRequest } from '../models/mapping';
+import { CreateMappingRequest, UpdateMappingRequest } from '../models/mapping';
 
 @Injectable({ providedIn: 'root' })
 export class MappingApi {
@@ -10,6 +10,10 @@ export class MappingApi {
 
   create(request: CreateMappingRequest): Observable<void> {
     return this.http.post(this.url, request, { observe: 'response' }).pipe(map(() => undefined));
+  }
+
+  update(id: string, request: UpdateMappingRequest): Observable<void> {
+    return this.http.put(`${this.url}/${encodeURIComponent(id)}`, request, { observe: 'response' }).pipe(map(() => undefined));
   }
 
   delete(id: string): Observable<void> {

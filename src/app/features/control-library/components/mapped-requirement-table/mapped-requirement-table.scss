@@ -115,6 +115,12 @@ tbody tr {
     border-color: var(--danger-bg);
   }
 
+  &.edit:hover {
+    color: var(--link);
+    background: var(--select);
+    border-color: var(--select);
+  }
+
   &:disabled {
     cursor: progress;
     opacity: 0.6;

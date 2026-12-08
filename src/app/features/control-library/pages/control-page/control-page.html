@@ -96,7 +96,7 @@
           Map to requirement
         </button>
       </div>
-      <app-mapped-requirement-table [mappings]="mappings()" [removing]="removing()" (remove)="unmap($event)" />
+      <app-mapped-requirement-table [mappings]="mappings()" [removing]="removing()" (edit)="openRationale($event)" (remove)="unmap($event)" />
     </section>
 
     <dialog #editDialog class="dialog" aria-labelledby="control-create-title" data-testid="edit-dialog">
@@ -110,6 +110,18 @@
         [formError]="editError()"
         (save)="save($event)"
         (cancelled)="closeEdit()"
+      />
+    </dialog>
+
+    <dialog #rationaleDialog class="dialog" aria-labelledby="mapping-rationale-title" data-testid="rationale-dialog">
+      <app-mapping-rationale-form
+        [requirementLabel]="mappingLabel()"
+        [current]="editingMapping()?.rationale ?? null"
+        [submitting]="savingRationale()"
+        [serverErrors]="rationaleFieldErrors()"
+        [formError]="rationaleError()"
+        (save)="saveRationale($event)"
+        (cancelled)="closeRationale()"
       />
     </dialog>
 

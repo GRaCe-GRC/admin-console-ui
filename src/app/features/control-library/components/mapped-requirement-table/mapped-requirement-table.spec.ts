@@ -82,4 +82,16 @@ describe('MappedRequirementTable', () => {
     );
     expect(element.querySelector('table')).toBeNull();
   });
+
+  it('emits the mapping to edit from its edit button', () => {
+    render([art51]);
+    const edited: DashboardMappedRequirement[] = [];
+    fixture.componentInstance.edit.subscribe((mapping) => edited.push(mapping));
+
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="edit-mapping-Art. 5(1)"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Edit rationale for Art. 5(1)');
+    button.click();
+
+    expect(edited).toEqual([art51]);
+  });
 });

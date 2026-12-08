@@ -3,3 +3,7 @@ export interface CreateMappingRequest {
   controlId: string;
   rationale: string | null;
 }
+
+export interface UpdateMappingRequest {
+  rationale: string | null;
+}

@@ -46,6 +46,27 @@ describe('MappingApi', () => {
     expect(status).toBe(409);
   });
 
+  it('puts the rationale and completes on 204', () => {
+    let completed = false;
+    api.update(id, { rationale: null }).subscribe({ complete: () => (completed = true) });
+
+    const call = http.expectOne(`/api/dashboard/mappings/${id}`);
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.body).toEqual({ rationale: null });
+    call.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+
+  it('passes an unknown mapping to the caller', () => {
+    let status: number | undefined;
+    api.update(id, { rationale: 'Covers it' }).subscribe({ error: (error) => (status = error.status) });
+
+    http.expectOne(`/api/dashboard/mappings/${id}`).flush({ status: 404 }, { status: 404, statusText: 'Not Found' });
+
+    expect(status).toBe(404);
+  });
+
   it('deletes the mapping and completes on 204', () => {
     let completed = false;
     api.delete(id).subscribe({ complete: () => (completed = true) });

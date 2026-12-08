@@ -174,8 +174,11 @@ Each control's title links to its page.
   the title, and a summary: group, enhancements (or the control it enhances), number of mapped
   requirements and of frameworks they belong to
 - A table of the mapped requirements: framework and authority, provision and heading (a link to the
-  file page `/files/<id>`) with the file's title, rationale, and a button to remove the mapping
-  (`DELETE /api/dashboard/mappings/{id}`)
+  file page `/files/<id>`) with the file's title, rationale, a button to edit the rationale and a
+  button to remove the mapping (`DELETE /api/dashboard/mappings/{id}`)
+- Edit rationale opens a small dialog with the current rationale → `PUT /api/dashboard/mappings/{id}`
+  (`rationale`; an empty one is sent as `null` and clears it). Toast "Mapping saved"; a `404` says the
+  mapping no longer exists and reloads
 - **Map to requirement** opens a picker of the lowest-level provisions of every framework, searchable
   by provision, heading or framework name, with an optional rationale. Requirements already mapped
   to the control are disabled. Picking one sends `POST /api/dashboard/mappings`; a `409` from the
@@ -246,19 +249,20 @@ src/
             ├── models/                         control-tree (groups and controls in tree order, with their depth),
             │                                   requirement-option (the provisions to map to),
             │                                   subtreeIds (a group or control and everything under it),
-            │                                   Create/UpdateControlGroupRequest, Create/UpdateControlRequest, CreateMappingRequest
+            │                                   Create/UpdateControlGroupRequest, Create/UpdateControlRequest, Create/UpdateMappingRequest
             ├── data-access/control-group-api.ts  POST, PUT and DELETE /api/dashboard/control-groups
             ├── data-access/control-api.ts      POST, PUT and DELETE /api/dashboard/controls
-            ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
+            ├── data-access/mapping-api.ts      POST, PUT and DELETE /api/dashboard/mappings
             ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls, dialogs
-            ├── pages/control-page/             page: breadcrumb, summary, mapped requirements, the map picker
+            ├── pages/control-page/             page: breadcrumb, summary, mapped requirements, the map picker and edit dialogs
             └── components/
                 ├── control-group-tree/         presentational: the groups, a link, edit and delete actions per group
                 ├── control-table/              presentational: the controls and their enhancements, edit and delete actions
                 ├── control-group-form/         presentational: the group create and edit form and its validation
                 ├── control-form/               presentational: the control create and edit form, its group and parent choices
                 ├── library-delete-dialog/      presentational: the delete confirmation for groups and controls
-                ├── mapped-requirement-table/   presentational: a control's mapped requirements, a remove action
+                ├── mapped-requirement-table/   presentational: a control's mapped requirements, edit and remove actions
+                ├── mapping-rationale-form/     presentational: the rationale edit form
                 └── requirement-picker/         presentational: the searchable requirement list and rationale
 ```
 
