@@ -1,0 +1,43 @@
+<div class="page">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a routerLink="/control-library">Control library</a>
+    <span aria-hidden="true">›</span>
+    <b aria-current="page" data-testid="crumb-current">{{ crumb() }}</b>
+  </nav>
+
+  <div class="page-head">
+    <div class="eyebrow">Control library</div>
+    <h1>Controls</h1>
+    <p class="lede">Control groups and the controls you map requirements to. Each control keeps its reference, so it can be published to a catalog later.</p>
+  </div>
+
+  @if (loadError(); as message) {
+    <p class="load-error" role="alert" data-testid="load-error">{{ message }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state" data-testid="loading">Loading the control library…</p>
+  } @else if (loaded()) {
+    <div class="split">
+      <section class="card" aria-labelledby="groups-title">
+        <div class="card-bar">
+          <div class="card-title" id="groups-title">
+            Groups
+            <small data-testid="group-count">{{ groupCount() }}</small>
+          </div>
+        </div>
+        <app-control-group-tree [groups]="groups()" [selectedId]="selectedId()" [ungroupedCount]="ungroupedRows().length" />
+      </section>
+
+      <section class="card" aria-labelledby="controls-title">
+        <div class="card-bar">
+          <div class="card-title" id="controls-title">
+            <span data-testid="controls-title">{{ tableTitle() }}</span>
+            <small data-testid="control-count">{{ controlCount() }}</small>
+          </div>
+        </div>
+        <app-control-table [rows]="rows()" [emptyText]="emptyText()" />
+      </section>
+    </div>
+  }
+</div>

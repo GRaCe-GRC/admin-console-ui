@@ -7,6 +7,10 @@
         <span class="brand-sub">Admin console</span>
       </span>
     </a>
+    <nav class="sections" aria-label="Sections">
+      <a routerLink="/authorities" data-testid="section-regulatory" [attr.aria-current]="section() === 'regulatory' ? 'page' : null">Regulatory data</a>
+      <a routerLink="/control-library" data-testid="section-library" [attr.aria-current]="section() === 'library' ? 'page' : null">Control library</a>
+    </nav>
     <div class="user" [attr.aria-label]="'Signed in as ' + user.name" data-testid="user">
       <span class="user-name">{{ user.name }}</span>
       <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
