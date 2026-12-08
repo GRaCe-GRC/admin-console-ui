@@ -1,0 +1,92 @@
+<div class="band"></div>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <div>
+      <h2 id="file-create-title">New file</h2>
+      <p>A published version of {{ frameworkName() }}.</p>
+    </div>
+    <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="field" [class.invalid]="fieldError('title')">
+      <label for="file-title">Title</label>
+      <input
+        #titleInput
+        id="file-title"
+        formControlName="title"
+        name="title"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. Regulation (EU) 2022/2554 (EUR-Lex)"
+        [attr.aria-invalid]="fieldError('title') ? true : null"
+        [attr.aria-describedby]="fieldError('title') ? 'file-title-error' : null"
+      />
+      @if (fieldError('title'); as message) {
+        <span class="err" id="file-title-error" data-testid="title-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('versionLabel')">
+      <label for="file-version">Version <small>(optional)</small></label>
+      <input
+        id="file-version"
+        formControlName="versionLabel"
+        name="versionLabel"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. OJ L 333"
+        [attr.aria-invalid]="fieldError('versionLabel') ? true : null"
+        [attr.aria-describedby]="fieldError('versionLabel') ? 'file-version-error' : null"
+      />
+      @if (fieldError('versionLabel'); as message) {
+        <span class="err" id="file-version-error" data-testid="versionLabel-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('publicationDate')">
+      <label for="file-publication-date">Publication date <small>(optional)</small></label>
+      <input
+        id="file-publication-date"
+        type="date"
+        formControlName="publicationDate"
+        name="publicationDate"
+        [attr.aria-invalid]="fieldError('publicationDate') ? true : null"
+        [attr.aria-describedby]="fieldError('publicationDate') ? 'file-publication-date-error' : null"
+      />
+      @if (fieldError('publicationDate'); as message) {
+        <span class="err" id="file-publication-date-error" data-testid="publicationDate-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('sourceUrl')">
+      <label for="file-source-url">Source URL <small>(optional)</small></label>
+      <input
+        id="file-source-url"
+        type="url"
+        formControlName="sourceUrl"
+        name="sourceUrl"
+        autocomplete="off"
+        placeholder="https://…"
+        [attr.aria-invalid]="fieldError('sourceUrl') ? true : null"
+        [attr.aria-describedby]="fieldError('sourceUrl') ? 'file-source-url-error' : null"
+      />
+      @if (fieldError('sourceUrl'); as message) {
+        <span class="err" id="file-source-url-error" data-testid="sourceUrl-error">{{ message }}</span>
+      }
+    </div>
+
+    @if (formError(); as message) {
+      <p class="form-error" role="alert" data-testid="create-error">{{ message }}</p>
+    }
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()">Create file</button>
+  </div>
+</form>

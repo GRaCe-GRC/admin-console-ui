@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { DashboardFile, DashboardFramework } from '../../../../core/dashboard/dashboard';
 import { FrameworkTable } from './framework-table';
 
@@ -29,6 +30,8 @@ describe('FrameworkTable', () => {
   let fixture: ComponentFixture<FrameworkTable>;
   let element: HTMLElement;
 
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
   function render(frameworks: DashboardFramework[]): void {
     fixture = TestBed.createComponent(FrameworkTable);
     fixture.componentRef.setInput('frameworks', frameworks);
@@ -52,6 +55,14 @@ describe('FrameworkTable', () => {
     expect(status.querySelector('.pill')?.textContent?.trim()).toBe('Enabled');
     expect(status.querySelector('.pill')?.classList).toContain('on');
     expect(created.textContent?.trim()).toBe('02 Oct 2026');
+  });
+
+  it('links the name to the framework page', () => {
+    render([dora]);
+
+    const link = element.querySelector<HTMLAnchorElement>('[data-testid="open-7a6b5c4d"]')!;
+    expect(link.tagName).toBe('A');
+    expect(link.getAttribute('href')).toBe('/frameworks/7a6b5c4d-0000-4000-8000-000000000001');
   });
 
   it('counts files in the plural and shows a disabled framework', () => {

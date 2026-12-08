@@ -6,9 +6,10 @@ describe('CoverageBar', () => {
   let fixture: ComponentFixture<CoverageBar>;
   let element: HTMLElement;
 
-  function render(coverage: DashboardCoverage): void {
+  function render(coverage: DashboardCoverage, big = false): void {
     fixture = TestBed.createComponent(CoverageBar);
     fixture.componentRef.setInput('coverage', coverage);
+    fixture.componentRef.setInput('big', big);
     fixture.detectChanges();
     element = fixture.nativeElement as HTMLElement;
   }
@@ -33,5 +34,13 @@ describe('CoverageBar', () => {
 
     expect(element.querySelector('[data-testid="no-provisions"]')?.textContent?.trim()).toBe('No provisions yet');
     expect(element.querySelector('[data-testid="coverage"]')).toBeNull();
+  });
+
+  it('is compact by default and spans its container when big', () => {
+    render({ mapped: 1, total: 3 });
+    expect(element.classList).not.toContain('big');
+
+    render({ mapped: 1, total: 3 }, true);
+    expect(element.classList).toContain('big');
   });
 });

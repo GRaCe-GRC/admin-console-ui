@@ -4,7 +4,8 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
-> frameworks) and the control library at `/control-library` (groups and controls; create and delete them) with a
+> frameworks), a framework page at `/frameworks/<id>` (its files, with coverage; create and
+> delete files) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
 > `GET /api/dashboard`.
 
@@ -61,6 +62,24 @@ Each authority's name links to its page.
   shows its message
 - An unknown id shows "Authority not found" with a link back to the authorities
 
+Each framework's name links to its page.
+
+## Framework page
+`/frameworks/<id>`:
+
+- Breadcrumb Regulatory data › the authority › the framework, and a summary: short name, citation,
+  status and the coverage across its files (a wide bar)
+- A table of its files: title and short id, version, publication date, number of requirements
+  (at every level), coverage, a link to the source (new tab) and delete
+- A form to create a file (title required, at most 255 characters; version, publication date and
+  source URL optional; the source must start with `http://` or `https://`) →
+  `POST /api/dashboard/files` with the framework's id. Field errors (`400`) are shown next to the
+  fields
+- A delete confirmation (`DELETE /api/dashboard/files/{id}`). A file that still has requirements
+  cannot be deleted: the dialog says so instead of offering Delete, and a `409` from the server
+  shows its message
+- An unknown id shows "Framework not found" with a link back to the authorities
+
 ## Control library
 `/control-library` (the header's **Control library** section; **Regulatory data** leads to the
 authorities):
@@ -106,7 +125,7 @@ The data comes from one call, `GET /api/dashboard`, which returns the whole tree
 frameworks, files, requirements, coverage, mappings and the control library). `DashboardStore`
 loads it once and every page reads it from there; after each create or delete the page calls
 `reload()`. Writes go to their own endpoints (`POST`/`DELETE /api/dashboard/authorities`,
-`/api/dashboard/frameworks`, `/api/dashboard/control-groups`, `/api/dashboard/controls` and
+`/api/dashboard/frameworks`, `/api/dashboard/files`, `/api/dashboard/control-groups`, `/api/dashboard/controls` and
 `/api/dashboard/mappings`).
 
 ## Project structure
@@ -130,12 +149,14 @@ src/
     │   └── notifications/                Notifications service and the toast that shows it
     └── features/
         ├── authorities/
-        │   ├── authorities.routes.ts           feature routes (lazy-loaded at /authorities): '' and ':id'
-        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest
+        │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks
+        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest, CreateFileRequest
         │   ├── data-access/authority-api.ts    POST and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST and DELETE /api/dashboard/frameworks
+        │   ├── data-access/file-api.ts         POST and DELETE /api/dashboard/files
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
         │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
+        │   ├── pages/framework-page/           page: breadcrumb, summary, files, create and delete dialogs
         │   └── components/
         │       ├── authority-table/            presentational: the table, a link and a delete action per row
         │       ├── authority-delete-dialog/    presentational: the delete confirmation
@@ -143,6 +164,9 @@ src/
         │       ├── framework-table/            presentational: the frameworks of an authority
         │       ├── framework-delete-dialog/    presentational: the delete confirmation
         │       ├── framework-form/             presentational: the create form and its validation
+        │       ├── file-table/                 presentational: the files of a framework
+        │       ├── file-delete-dialog/         presentational: the delete confirmation
+        │       ├── file-form/                  presentational: the create form and its validation
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
         └── control-library/
             ├── control-library.routes.ts       feature routes, lazy-loaded at /control-library ('' and ':groupId')

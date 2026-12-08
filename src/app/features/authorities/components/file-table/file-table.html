@@ -1,0 +1,56 @@
+@if (files().length === 0) {
+  <p class="state" data-testid="empty">This framework has no files yet. Use the + button to add one.</p>
+} @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">File</th>
+          <th scope="col">Version</th>
+          <th scope="col">Published</th>
+          <th scope="col">Requirements</th>
+          <th scope="col">Coverage</th>
+          <th scope="col">Source</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (file of files(); track file.id) {
+          <tr>
+            <td>
+              <span class="name">{{ file.title }}</span>
+              <span class="name-id">{{ shortId(file) }}</span>
+            </td>
+            <td>
+              @if (file.versionLabel) {
+                <span class="tag">{{ file.versionLabel }}</span>
+              }
+            </td>
+            <td class="date">{{ file.publicationDate | date: 'dd MMM yyyy' }}</td>
+            <td><span class="count-chip">{{ requirementsLabel(file) }}</span></td>
+            <td><app-coverage-bar [coverage]="file.coverage" /></td>
+            <td>
+              @if (file.sourceUrl) {
+                <a class="source" [href]="file.sourceUrl" target="_blank" rel="noopener" [attr.aria-label]="'Source of ' + file.title">Source</a>
+              }
+            </td>
+            <td class="actions">
+              <button
+                class="icon-btn"
+                type="button"
+                title="Delete"
+                [attr.aria-label]="'Delete ' + file.title"
+                [attr.data-testid]="'delete-' + shortId(file)"
+                (click)="remove.emit(file)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
