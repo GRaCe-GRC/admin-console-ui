@@ -23,6 +23,7 @@ export class RequirementTree {
   readonly selectedId = input<string | null>(null);
   readonly unmappedOnly = input(false);
   readonly selected = output<DashboardRequirement>();
+  readonly edit = output<DashboardRequirement>();
   readonly remove = output<DashboardRequirement>();
 
   private readonly overrides = signal<ReadonlyMap<string, boolean>>(new Map());
@@ -55,7 +56,9 @@ export class RequirementTree {
   protected onClick(row: TreeRow, event: MouseEvent): void {
     this.activeId.set(row.requirement.id);
     const target = event.target as HTMLElement;
-    if (target.closest('.icon-btn')) {
+    if (target.closest('.icon-btn.edit')) {
+      this.edit.emit(row.requirement);
+    } else if (target.closest('.icon-btn')) {
       this.remove.emit(row.requirement);
     } else if (target.closest('.twisty')) {
       this.toggle(row);
@@ -100,6 +103,12 @@ export class RequirementTree {
         break;
       case 'Delete':
         this.remove.emit(row.requirement);
+        break;
+      case 'e':
+        if (event.ctrlKey || event.metaKey || event.altKey) {
+          return;
+        }
+        this.edit.emit(row.requirement);
         break;
       default:
         return;

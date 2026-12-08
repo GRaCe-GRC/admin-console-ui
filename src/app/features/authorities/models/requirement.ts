@@ -8,6 +8,12 @@ export interface CreateRequirementRequest {
   text: string | null;
 }
 
+export interface UpdateRequirementRequest {
+  provisionRef: string;
+  heading: string | null;
+  text: string | null;
+}
+
 export interface RequirementOption {
   requirement: DashboardRequirement;
   level: number;

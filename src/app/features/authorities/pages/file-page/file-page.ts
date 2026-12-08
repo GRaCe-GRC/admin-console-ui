@@ -18,7 +18,7 @@ import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
 import { UpdateFileRequest, requirementCount } from '../../models/file';
 import { allControls } from '../../models/mapping';
-import { CreateRequirementRequest, requirementOptions } from '../../models/requirement';
+import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions } from '../../models/requirement';
 
 @Component({
   selector: 'app-file-page',
@@ -96,6 +96,7 @@ export class FilePage implements OnInit {
   protected readonly fileError = signal<string | null>(null);
   protected readonly fileServerErrors = signal<Record<string, string> | null>(null);
 
+  protected readonly editingRequirement = signal<DashboardRequirement | null>(null);
   protected readonly submitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string> | null>(null);
@@ -241,6 +242,7 @@ export class FilePage implements OnInit {
   }
 
   protected openCreate(): void {
+    this.editingRequirement.set(null);
     this.clearCreateErrors();
     this.requirementForm()?.reset(this.selectedId());
     this.createDialog()?.nativeElement.showModal();
@@ -275,6 +277,40 @@ export class FilePage implements OnInit {
     });
   }
 
+  protected openEdit(requirement: DashboardRequirement): void {
+    this.editingRequirement.set(requirement);
+    this.clearCreateErrors();
+    this.requirementForm()?.reset();
+    this.createDialog()?.nativeElement.showModal();
+    this.requirementForm()?.focus();
+  }
+
+  protected save(request: UpdateRequirementRequest): void {
+    const requirement = this.editingRequirement();
+    if (!requirement) {
+      return;
+    }
+    this.submitting.set(true);
+    this.clearCreateErrors();
+    this.api.update(requirement.id, request).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.closeCreate();
+        this.notifications.show('Requirement saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (error.status === 404) {
+          this.createError.set(detailOf(error) ?? 'This requirement no longer exists. The list has been refreshed.');
+          this.store.reload();
+        } else {
+          this.showServerError(error);
+        }
+      },
+    });
+  }
+
   protected askToDelete(requirement: DashboardRequirement): void {
     this.pendingDelete.set(requirement);
     this.deleteError.set(null);
@@ -305,7 +341,7 @@ export class FilePage implements OnInit {
           this.deleteError.set('This requirement no longer exists. The list has been refreshed.');
           this.store.reload();
         } else if (error.status === 409) {
-          this.deleteError.set(detailOf(error) ?? 'This requirement has child requirements. Delete them first.');
+          this.deleteError.set(detailOf(error) ?? 'This requirement has child requirements or mapped controls. Remove them first.');
           this.store.reload();
         } else if (error.status === 400) {
           this.deleteError.set(detailOf(error) ?? 'The requirement could not be deleted.');
@@ -340,7 +376,7 @@ export class FilePage implements OnInit {
     } else if (error.status === 409) {
       this.createError.set(detailOf(error) ?? 'This file already has this provision.');
     } else {
-      this.createError.set('The requirement could not be created. Try again later.');
+      this.createError.set(`The requirement could not be ${this.editingRequirement() ? 'saved' : 'created'}. Try again later.`);
     }
   }
 }

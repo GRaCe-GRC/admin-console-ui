@@ -220,6 +220,36 @@ describe('RequirementTree', () => {
     expect(selected).toEqual([]);
   });
 
+  it('emits the requirement to edit from its edit button and the e key without selecting it', () => {
+    render([art5, art6]);
+    const edited: DashboardRequirement[] = [];
+    const removed: DashboardRequirement[] = [];
+    fixture.componentInstance.edit.subscribe((value) => edited.push(value));
+    fixture.componentInstance.remove.subscribe((value) => removed.push(value));
+
+    const button = node('5(1)').querySelector<HTMLButtonElement>('[data-testid="edit-5(1)"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Edit 5(1)');
+    expect(button.getAttribute('tabindex')).toBe('-1');
+    button.click();
+    press('6', 'e');
+
+    expect(edited).toEqual([art51, art6]);
+    expect(removed).toEqual([]);
+    expect(selected).toEqual([]);
+  });
+
+  it('leaves e with a modifier to the browser', () => {
+    render([art5, art6]);
+    const edited: DashboardRequirement[] = [];
+    fixture.componentInstance.edit.subscribe((value) => edited.push(value));
+    const event = new KeyboardEvent('keydown', { key: 'e', metaKey: true, bubbles: true, cancelable: true });
+
+    node('6').dispatchEvent(event);
+
+    expect(edited).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it('expands a node on request', () => {
     render([art5, art6]);
 

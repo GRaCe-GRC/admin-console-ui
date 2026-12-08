@@ -1,6 +1,6 @@
-import { Component, ElementRef, computed, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, input, output, untracked, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CreateRequirementRequest, RequirementOption } from '../../models/requirement';
+import { CreateRequirementRequest, RequirementOption, UpdateRequirementRequest } from '../../models/requirement';
 
 type RequirementField = 'provisionRef' | 'heading' | 'text' | 'parentRequirementId';
 
@@ -12,12 +12,16 @@ type RequirementField = 'provisionRef' | 'heading' | 'text' | 'parentRequirement
 })
 export class RequirementForm {
   readonly options = input<RequirementOption[]>([]);
+  readonly current = input<UpdateRequirementRequest | null>(null);
   readonly submitting = input(false);
   readonly serverErrors = input<Record<string, string> | null>(null);
   readonly formError = input<string | null>(null);
   readonly create = output<Omit<CreateRequirementRequest, 'fileId'>>();
+  readonly save = output<UpdateRequirementRequest>();
   readonly cancelled = output<void>();
 
+  protected readonly editing = computed(() => this.current() !== null);
+  private parentId: string | null = null;
   private readonly provisionInput = viewChild.required<ElementRef<HTMLInputElement>>('provisionInput');
 
   protected readonly form = new FormGroup({
@@ -36,6 +40,10 @@ export class RequirementForm {
 
   constructor() {
     effect(() => {
+      const current = this.current();
+      untracked(() => this.fill(current));
+    });
+    effect(() => {
       for (const [field, message] of Object.entries(this.serverErrors() ?? {})) {
         const control = this.form.get(field);
         control?.setErrors({ server: message });
@@ -45,8 +53,8 @@ export class RequirementForm {
   }
 
   reset(parentId: string | null = null): void {
-    const known = this.options().some((option) => option.requirement.id === parentId);
-    this.form.reset({ parentRequirementId: known && parentId ? parentId : '' });
+    this.parentId = parentId;
+    this.fill(this.current());
   }
 
   focus(): void {
@@ -67,12 +75,12 @@ export class RequirementForm {
       return;
     }
     const { provisionRef, heading, text, parentRequirementId } = this.form.getRawValue();
-    this.create.emit({
-      parentRequirementId: parentRequirementId || null,
-      provisionRef: provisionRef.trim(),
-      heading: heading.trim() || null,
-      text: text.trim() || null,
-    });
+    const values = { provisionRef: provisionRef.trim(), heading: heading.trim() || null, text: text.trim() || null };
+    if (this.editing()) {
+      this.save.emit(values);
+    } else {
+      this.create.emit({ parentRequirementId: parentRequirementId || null, ...values });
+    }
   }
 
   protected fieldError(field: RequirementField): string | null {
@@ -90,6 +98,16 @@ export class RequirementForm {
       return 'Use at most 255 characters.';
     }
     return null;
+  }
+
+  private fill(current: UpdateRequirementRequest | null): void {
+    if (current) {
+      this.form.reset({ provisionRef: current.provisionRef, heading: current.heading ?? '', text: current.text ?? '', parentRequirementId: '' });
+      return;
+    }
+    const parentId = this.parentId;
+    const known = this.options().some((option) => option.requirement.id === parentId);
+    this.form.reset({ parentRequirementId: known && parentId ? parentId : '' });
   }
 
   private labelOf(option: RequirementOption): string {

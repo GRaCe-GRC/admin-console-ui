@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DashboardRequirement } from '../../../../core/dashboard/dashboard';
-import { CreateRequirementRequest, requirementOptions } from '../../models/requirement';
+import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions } from '../../models/requirement';
 import { RequirementForm } from './requirement-form';
 
 describe('RequirementForm', () => {
@@ -15,14 +15,17 @@ describe('RequirementForm', () => {
   let fixture: ComponentFixture<RequirementForm>;
   let element: HTMLElement;
   let created: Omit<CreateRequirementRequest, 'fileId'>[];
+  let saved: UpdateRequirementRequest[];
   let cancelled: number;
 
   beforeEach(() => {
     fixture = TestBed.createComponent(RequirementForm);
     element = fixture.nativeElement as HTMLElement;
     created = [];
+    saved = [];
     cancelled = 0;
     fixture.componentInstance.create.subscribe((request) => created.push(request));
+    fixture.componentInstance.save.subscribe((request) => saved.push(request));
     fixture.componentInstance.cancelled.subscribe(() => cancelled++);
     fixture.componentRef.setInput('options', requirementOptions([art5, art6]));
     fixture.detectChanges();
@@ -156,5 +159,66 @@ describe('RequirementForm', () => {
     const provision = element.querySelector<HTMLInputElement>('#requirement-provision')!;
     expect(provision.value).toBe('');
     expect(document.activeElement).toBe(provision);
+  });
+
+  describe('in edit mode', () => {
+    const current: UpdateRequirementRequest = { provisionRef: 'Art. 5', heading: 'Governance', text: 'Financial entities shall...' };
+
+    function edit(values: UpdateRequirementRequest = current): void {
+      fixture.componentRef.setInput('current', values);
+      fixture.detectChanges();
+    }
+
+    function value(field: string): string {
+      return element.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${field}"]`)!.value;
+    }
+
+    it('is titled Edit requirement, saves with Save, prefills the values and hides the parent', () => {
+      edit();
+
+      expect(element.querySelector('#requirement-create-title')?.textContent?.trim()).toBe('Edit requirement');
+      expect(text('placement')).toBe('Its file and parent stay the same.');
+      expect(text('submit')).toBe('Save');
+      expect([value('provisionRef'), value('heading'), value('text')]).toEqual(['Art. 5', 'Governance', 'Financial entities shall...']);
+      expect(element.querySelector('select')).toBeNull();
+    });
+
+    it('emits the provision, heading and text to save, with cleared fields as null, and never creates', () => {
+      edit();
+      type('provisionRef', ' Art. 5a ');
+      type('heading', ' ');
+      type('text', '');
+      submit();
+
+      expect(saved).toEqual([{ provisionRef: 'Art. 5a', heading: null, text: null }]);
+      expect(created).toEqual([]);
+    });
+
+    it('prefills missing heading and text as empty fields and validates the provision', () => {
+      edit({ provisionRef: 'Art. 6', heading: null, text: null });
+      expect([value('heading'), value('text')]).toEqual(['', '']);
+
+      type('provisionRef', '');
+      submit();
+
+      expect(text('provisionRef-error')).toBe('Enter the provision, for example Art. 5(2).');
+      expect(saved).toEqual([]);
+    });
+
+    it('goes back to the current values on reset, and to an empty form with the given parent when creating again', () => {
+      edit();
+      type('provisionRef', 'Changed');
+      fixture.componentInstance.reset();
+      fixture.detectChanges();
+      expect(value('provisionRef')).toBe('Art. 5');
+
+      fixture.componentInstance.reset('r6');
+      fixture.componentRef.setInput('current', null);
+      fixture.detectChanges();
+
+      expect(value('provisionRef')).toBe('');
+      expect(element.querySelector<HTMLSelectElement>('select')!.value).toBe('r6');
+      expect(element.querySelector('#requirement-create-title')?.textContent?.trim()).toBe('New requirement');
+    });
   });
 });

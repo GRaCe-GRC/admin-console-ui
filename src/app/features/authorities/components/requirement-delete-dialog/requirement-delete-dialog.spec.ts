@@ -104,6 +104,26 @@ describe('RequirementDeleteDialog', () => {
     expect(text('requirement-delete-blocked')).toBe('It has 1 child requirement. Delete it first, then delete this requirement.');
   });
 
+  it('explains that the mapped controls must be removed first and offers no Delete button', () => {
+    const mapped = { mappingId: 'm1', controlId: 'c1', controlRef: 'AC-2', title: 'Account Management', rationale: null };
+    render({ ...article, mappedControls: [mapped, { ...mapped, mappingId: 'm2', controlId: 'c2' }] });
+
+    expect(text('requirement-delete-text')).toBe('Art. 5 Governance and organisation');
+    expect(text('requirement-delete-mapped')).toBe('It has 2 mapped controls. Remove them first, then delete this requirement.');
+    expect(element.querySelector('[data-testid="requirement-delete-blocked"]')).toBeNull();
+    expect(element.querySelector('[data-testid="confirm-requirement-delete"]')).toBeNull();
+    expect(button('cancel-requirement-delete').textContent?.trim()).toBe('Close');
+  });
+
+  it('uses the singular for one mapped control and explains children and mappings together', () => {
+    const mapped = { mappingId: 'm1', controlId: 'c1', controlRef: 'AC-2', title: 'Account Management', rationale: null };
+    render({ ...article, mappedControls: [mapped], children: [{ ...article, id: 'child', provisionRef: 'Art. 5(1)' }] });
+
+    expect(text('requirement-delete-blocked')).toBe('It has 1 child requirement. Delete it first, then delete this requirement.');
+    expect(text('requirement-delete-mapped')).toBe('It has 1 mapped control. Remove it first, then delete this requirement.');
+    expect(element.querySelector('[data-testid="confirm-requirement-delete"]')).toBeNull();
+  });
+
   it('shows the error message', () => {
     render(article, { error: 'The requirement could not be deleted. Try again later.' });
 

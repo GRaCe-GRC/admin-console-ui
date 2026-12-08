@@ -103,6 +103,7 @@
             [selectedId]="selectedId()"
             [unmappedOnly]="unmappedOnly()"
             (selected)="select($event)"
+            (edit)="openEdit($event)"
             (remove)="askToDelete($event)"
           />
         }
@@ -120,10 +121,12 @@
     <dialog #createDialog class="dialog" aria-labelledby="requirement-create-title" data-testid="create-dialog">
       <app-requirement-form
         [options]="options()"
+        [current]="editingRequirement()"
         [submitting]="submitting()"
         [serverErrors]="serverErrors()"
         [formError]="createError()"
         (create)="create($event)"
+        (save)="save($event)"
         (cancelled)="closeCreate()"
       />
     </dialog>
