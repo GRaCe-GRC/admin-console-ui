@@ -13,6 +13,7 @@ import { CoverageBar } from '../coverage-bar/coverage-bar';
 })
 export class FileTable {
   readonly files = input.required<DashboardFile[]>();
+  readonly edit = output<DashboardFile>();
   readonly remove = output<DashboardFile>();
 
   protected shortId(file: DashboardFile): string {

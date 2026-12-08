@@ -10,7 +10,7 @@ import { FileDeleteDialog } from '../../components/file-delete-dialog/file-delet
 import { FileForm } from '../../components/file-form/file-form';
 import { FileTable } from '../../components/file-table/file-table';
 import { FileApi } from '../../data-access/file-api';
-import { CreateFileRequest } from '../../models/file';
+import { CreateFileRequest, UpdateFileRequest } from '../../models/file';
 
 @Component({
   selector: 'app-framework-page',
@@ -49,6 +49,7 @@ export class FrameworkPage implements OnInit {
     return `${count} ${count === 1 ? 'file' : 'files'}`;
   });
 
+  protected readonly editing = signal<DashboardFile | null>(null);
   protected readonly submitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string> | null>(null);
@@ -65,6 +66,7 @@ export class FrameworkPage implements OnInit {
   }
 
   protected openCreate(): void {
+    this.editing.set(null);
     this.clearCreateErrors();
     this.fileForm()?.reset();
     this.createDialog()?.nativeElement.showModal();
@@ -84,6 +86,35 @@ export class FrameworkPage implements OnInit {
         this.closeCreate();
         this.fileForm()?.reset();
         this.notifications.show('File created');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        this.showServerError(error);
+      },
+    });
+  }
+
+  protected openEdit(file: DashboardFile): void {
+    this.editing.set(file);
+    this.clearCreateErrors();
+    this.fileForm()?.reset();
+    this.createDialog()?.nativeElement.showModal();
+    this.fileForm()?.focus();
+  }
+
+  protected save(request: UpdateFileRequest): void {
+    const file = this.editing();
+    if (!file) {
+      return;
+    }
+    this.submitting.set(true);
+    this.clearCreateErrors();
+    this.api.update(file.id, request).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.closeCreate();
+        this.notifications.show('File saved');
         this.store.reload();
       },
       error: (error: HttpErrorResponse) => {
@@ -140,12 +171,12 @@ export class FrameworkPage implements OnInit {
       this.serverErrors.set(fieldErrors);
       this.createError.set('Check the highlighted fields.');
     } else if (error.status === 404) {
-      this.createError.set('This framework no longer exists.');
+      this.createError.set(this.editing() ? 'This file no longer exists. The list has been refreshed.' : 'This framework no longer exists.');
       this.store.reload();
     } else if (error.status === 409) {
-      this.createError.set(detailOf(error) ?? 'The file could not be created.');
+      this.createError.set(detailOf(error) ?? `The file could not be ${this.editing() ? 'saved' : 'created'}.`);
     } else {
-      this.createError.set('The file could not be created. Try again later.');
+      this.createError.set(`The file could not be ${this.editing() ? 'saved' : 'created'}. Try again later.`);
     }
   }
 }

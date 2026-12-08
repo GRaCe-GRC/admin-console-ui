@@ -84,6 +84,18 @@ describe('FileTable', () => {
     expect(source.querySelector('a')).toBeNull();
   });
 
+  it('emits the file to edit from its edit button', () => {
+    render([file]);
+    const edited: DashboardFile[] = [];
+    fixture.componentInstance.edit.subscribe((value) => edited.push(value));
+
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="edit-5e4d3c2b"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Edit DORA (EUR-Lex)');
+    button.click();
+
+    expect(edited).toEqual([file]);
+  });
+
   it('emits the file to remove from its delete button', () => {
     render([file]);
     const removed: DashboardFile[] = [];

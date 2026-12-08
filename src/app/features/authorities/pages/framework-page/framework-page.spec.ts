@@ -7,7 +7,7 @@ import { Dashboard, DashboardAuthority, DashboardFile, DashboardFramework, Dashb
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { FileApi } from '../../data-access/file-api';
-import { CreateFileRequest } from '../../models/file';
+import { CreateFileRequest, UpdateFileRequest } from '../../models/file';
 import { FrameworkPage } from './framework-page';
 
 describe('FrameworkPage', () => {
@@ -67,6 +67,7 @@ describe('FrameworkPage', () => {
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let create: ReturnType<typeof vi.fn<(request: CreateFileRequest) => Observable<void>>>;
+  let update: ReturnType<typeof vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let fixture: ComponentFixture<FrameworkPage>;
@@ -123,6 +124,7 @@ describe('FrameworkPage', () => {
   beforeEach(() => {
     get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf(dora));
     create = vi.fn<(request: CreateFileRequest) => Observable<void>>(() => of(undefined));
+    update = vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>(() => of(undefined));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
     TestBed.configureTestingModule({
@@ -130,7 +132,7 @@ describe('FrameworkPage', () => {
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
-        { provide: FileApi, useValue: { create, delete: remove } },
+        { provide: FileApi, useValue: { create, update, delete: remove } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -409,5 +411,103 @@ describe('FrameworkPage', () => {
     await askToDelete(draft);
     expect(page.querySelector('[data-testid="file-delete-error"]')).toBeNull();
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  describe('editing a file', () => {
+    async function openEdit(file: DashboardFile): Promise<void> {
+      page.querySelector<HTMLButtonElement>(`[data-testid="edit-${file.id.slice(0, 8)}"]`)!.click();
+      await settle();
+    }
+
+    async function submitForm(): Promise<void> {
+      page.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    it('opens the file form prefilled with the file', async () => {
+      await render();
+
+      await openEdit(lex);
+
+      expect(dialog('create-dialog').open).toBe(true);
+      expect(page.querySelector('#file-create-title')?.textContent?.trim()).toBe('Edit file');
+      expect(page.querySelector<HTMLInputElement>('#file-title')!.value).toBe('DORA (EUR-Lex)');
+      expect(page.querySelector<HTMLInputElement>('#file-version')!.value).toBe('OJ L 333');
+      expect(page.querySelector<HTMLInputElement>('#file-publication-date')!.value).toBe('2022-12-27');
+      expect(page.querySelector<HTMLInputElement>('#file-source-url')!.value).toBe('https://eur-lex.europa.eu/eli/reg/2022/2554/oj');
+      expect(document.activeElement).toBe(page.querySelector('#file-title'));
+    });
+
+    it('saves every field with cleared ones as null, closes the dialog, confirms and reloads', async () => {
+      await render();
+      get.mockReturnValue(dashboardOf({ ...dora, files: [{ ...lex, title: 'DORA', versionLabel: null }, draft] }));
+      await openEdit(lex);
+      type('title', 'DORA');
+      type('versionLabel', '');
+
+      await submitForm();
+
+      expect(update).toHaveBeenCalledWith(lex.id, {
+        title: 'DORA',
+        versionLabel: null,
+        publicationDate: '2022-12-27',
+        sourceUrl: 'https://eur-lex.europa.eu/eli/reg/2022/2554/oj',
+      });
+      expect(create).not.toHaveBeenCalled();
+      expect(dialog('create-dialog').open).toBe(false);
+      expect(show).toHaveBeenCalledWith('File saved');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(page.querySelector('tbody .name')?.textContent?.trim()).toBe('DORA');
+    });
+
+    it('shows the field errors and a conflict in the form', async () => {
+      update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { publicationDate: 'must be a date' } } })));
+      update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'Conflict detail' } })));
+      await render();
+      await openEdit(lex);
+
+      await submitForm();
+      expect(text('publicationDate-error')).toBe('must be a date');
+      expect(text('create-error')).toBe('Check the highlighted fields.');
+
+      type('publicationDate', '2022-12-28');
+      await submitForm();
+      expect(text('create-error')).toBe('Conflict detail');
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('explains and reloads when the file no longer exists', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await openEdit(lex);
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('This file no longer exists. The list has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains other save failures', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openEdit(lex);
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('The file could not be saved. Try again later.');
+    });
+
+    it('opens an empty New file form after an edit', async () => {
+      await render();
+      await openEdit(lex);
+      page.querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+
+      page.querySelector<HTMLButtonElement>('[data-testid="add"]')!.click();
+      await settle();
+
+      expect(page.querySelector('#file-create-title')?.textContent?.trim()).toBe('New file');
+      expect(page.querySelector<HTMLInputElement>('#file-title')!.value).toBe('');
+    });
   });
 });

@@ -72,16 +72,18 @@
           </svg>
         </button>
       </div>
-      <app-file-table [files]="files()" (remove)="askToDelete($event)" />
+      <app-file-table [files]="files()" (edit)="openEdit($event)" (remove)="askToDelete($event)" />
     </section>
 
     <dialog #createDialog class="dialog" aria-labelledby="file-create-title" data-testid="create-dialog">
       <app-file-form
         [frameworkName]="current.name"
+        [current]="editing()"
         [submitting]="submitting()"
         [serverErrors]="serverErrors()"
         [formError]="createError()"
         (create)="create($event)"
+        (save)="save($event)"
         (cancelled)="closeCreate()"
       />
     </dialog>

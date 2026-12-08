@@ -1,19 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CreateFileRequest } from '../../models/file';
+import { CreateFileRequest, UpdateFileRequest } from '../../models/file';
 import { FileForm } from './file-form';
 
 describe('FileForm', () => {
   let fixture: ComponentFixture<FileForm>;
   let element: HTMLElement;
   let created: Omit<CreateFileRequest, 'frameworkId'>[];
+  let saved: UpdateFileRequest[];
   let cancelled: number;
 
   beforeEach(() => {
     fixture = TestBed.createComponent(FileForm);
     element = fixture.nativeElement as HTMLElement;
     created = [];
+    saved = [];
     cancelled = 0;
     fixture.componentInstance.create.subscribe((request) => created.push(request));
+    fixture.componentInstance.save.subscribe((request) => saved.push(request));
     fixture.componentInstance.cancelled.subscribe(() => cancelled++);
     fixture.componentRef.setInput('frameworkName', 'Digital Operational Resilience Act');
     fixture.detectChanges();
@@ -135,5 +138,76 @@ describe('FileForm', () => {
     const title = element.querySelector<HTMLInputElement>('#file-title')!;
     expect(title.value).toBe('');
     expect(document.activeElement).toBe(title);
+  });
+
+  describe('in edit mode', () => {
+    const current: UpdateFileRequest = {
+      title: 'DORA (EUR-Lex)',
+      sourceUrl: 'https://eur-lex.europa.eu/eli/reg/2022/2554/oj',
+      versionLabel: 'OJ L 333',
+      publicationDate: '2022-12-27',
+    };
+
+    function edit(values: UpdateFileRequest = current): void {
+      fixture.componentRef.setInput('current', values);
+      fixture.detectChanges();
+    }
+
+    function value(field: string): string {
+      return element.querySelector<HTMLInputElement>(`input[name="${field}"]`)!.value;
+    }
+
+    it('is titled Edit file, saves with Save and prefills the current values', () => {
+      edit();
+
+      expect(element.querySelector('#file-create-title')?.textContent?.trim()).toBe('Edit file');
+      expect(text('submit')).toBe('Save');
+      expect([value('title'), value('versionLabel'), value('publicationDate'), value('sourceUrl')]).toEqual([
+        'DORA (EUR-Lex)',
+        'OJ L 333',
+        '2022-12-27',
+        'https://eur-lex.europa.eu/eli/reg/2022/2554/oj',
+      ]);
+    });
+
+    it('prefills missing optional values as empty fields', () => {
+      edit({ title: 'DORA', sourceUrl: null, versionLabel: null, publicationDate: null });
+
+      expect([value('versionLabel'), value('publicationDate'), value('sourceUrl')]).toEqual(['', '', '']);
+    });
+
+    it('emits every field to save, with cleared optional fields as null, and never creates', () => {
+      edit();
+      type('title', ' DORA ');
+      type('versionLabel', ' ');
+      type('publicationDate', '');
+      type('sourceUrl', '');
+      submit();
+
+      expect(saved).toEqual([{ title: 'DORA', versionLabel: null, publicationDate: null, sourceUrl: null }]);
+      expect(created).toEqual([]);
+    });
+
+    it('validates the fields as when creating', () => {
+      edit();
+      type('sourceUrl', 'eur-lex.europa.eu');
+      submit();
+
+      expect(text('sourceUrl-error')).toBe('Enter a web address that starts with http:// or https://.');
+      expect(saved).toEqual([]);
+    });
+
+    it('goes back to the current values on reset and to empty fields when creating again', () => {
+      edit();
+      type('title', 'Changed');
+      fixture.componentInstance.reset();
+      fixture.detectChanges();
+      expect(value('title')).toBe('DORA (EUR-Lex)');
+
+      fixture.componentRef.setInput('current', null);
+      fixture.detectChanges();
+      expect(value('title')).toBe('');
+      expect(element.querySelector('#file-create-title')?.textContent?.trim()).toBe('New file');
+    });
   });
 });

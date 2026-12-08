@@ -48,6 +48,28 @@ describe('FileApi', () => {
     expect(status).toBe(404);
   });
 
+  it('puts every field of the file, sending cleared fields as null, and completes on 204', () => {
+    let completed = false;
+    const update = { title: 'DORA (EUR-Lex)', sourceUrl: null, versionLabel: null, publicationDate: null };
+    api.update(id, update).subscribe({ complete: () => (completed = true) });
+
+    const call = http.expectOne(`/api/dashboard/files/${id}`);
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.body).toEqual(update);
+    call.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+
+  it('passes update errors to the caller', () => {
+    let status: number | undefined;
+    api.update(id, { title: '', sourceUrl: null, versionLabel: null, publicationDate: null }).subscribe({ error: (error) => (status = error.status) });
+
+    http.expectOne(`/api/dashboard/files/${id}`).flush({ status: 400, errors: { title: 'must not be blank' } }, { status: 400, statusText: 'Bad Request' });
+
+    expect(status).toBe(400);
+  });
+
   it('deletes the file and completes on 204', () => {
     let completed = false;
     api.delete(id).subscribe({ complete: () => (completed = true) });

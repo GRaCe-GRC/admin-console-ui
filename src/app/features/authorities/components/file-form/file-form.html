@@ -2,7 +2,7 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <div class="head">
     <div>
-      <h2 id="file-create-title">New file</h2>
+      <h2 id="file-create-title">{{ editing() ? 'Edit file' : 'New file' }}</h2>
       <p>A published version of {{ frameworkName() }}.</p>
     </div>
     <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
@@ -87,6 +87,6 @@
 
   <div class="foot">
     <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
-    <button class="btn primary" type="submit" [disabled]="submitting()">Create file</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()" data-testid="submit">{{ editing() ? 'Save' : 'Create file' }}</button>
   </div>
 </form>

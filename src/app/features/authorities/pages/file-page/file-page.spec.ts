@@ -14,8 +14,10 @@ import {
 } from '../../../../core/dashboard/dashboard';
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { FileApi } from '../../data-access/file-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
+import { UpdateFileRequest } from '../../models/file';
 import { CreateMappingRequest } from '../../models/mapping';
 import { CreateRequirementRequest } from '../../models/requirement';
 import { FilePage } from './file-page';
@@ -99,6 +101,7 @@ describe('FilePage', () => {
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let createMapping: ReturnType<typeof vi.fn<(request: CreateMappingRequest) => Observable<void>>>;
   let removeMapping: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
+  let updateFile: ReturnType<typeof vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>>;
   let fixture: ComponentFixture<FilePage>;
   let page: HTMLElement;
 
@@ -175,6 +178,7 @@ describe('FilePage', () => {
     show = vi.fn<(text: string) => void>();
     createMapping = vi.fn<(request: CreateMappingRequest) => Observable<void>>(() => of(undefined));
     removeMapping = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+    updateFile = vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [FilePage],
       providers: [
@@ -182,6 +186,7 @@ describe('FilePage', () => {
         { provide: DashboardApi, useValue: { get } },
         { provide: RequirementApi, useValue: { create, delete: remove } },
         { provide: MappingApi, useValue: { create: createMapping, delete: removeMapping } },
+        { provide: FileApi, useValue: { update: updateFile } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -679,5 +684,105 @@ describe('FilePage', () => {
     await confirmDelete();
 
     expect(text('panel-empty')).toBe('Select a requirement to see and map its controls.');
+  });
+
+  describe('editing the file', () => {
+    function fileDialog(): HTMLDialogElement {
+      return dialog('file-dialog');
+    }
+
+    async function openFileEdit(): Promise<void> {
+      page.querySelector<HTMLButtonElement>('[data-testid="edit-file"]')!.click();
+      await settle();
+    }
+
+    function typeInFile(field: string, value: string): void {
+      const input = fileDialog().querySelector<HTMLInputElement>(`[name="${field}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    async function submitFile(): Promise<void> {
+      fileDialog().querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    function fileError(): string | undefined {
+      return fileDialog().querySelector('[data-testid="create-error"]')?.textContent?.trim();
+    }
+
+    it('opens the file form prefilled from the page header', async () => {
+      await render();
+      expect(page.querySelector('[data-testid="edit-file"]')?.getAttribute('aria-label')).toBe('Edit DORA (EUR-Lex)');
+
+      await openFileEdit();
+
+      expect(fileDialog().open).toBe(true);
+      expect(fileDialog().querySelector('#file-create-title')?.textContent?.trim()).toBe('Edit file');
+      expect(fileDialog().textContent).toContain('A published version of Digital Operational Resilience Act.');
+      expect(fileDialog().querySelector<HTMLInputElement>('#file-title')!.value).toBe('DORA (EUR-Lex)');
+      expect(fileDialog().querySelector<HTMLInputElement>('#file-publication-date')!.value).toBe('2022-12-27');
+      expect(document.activeElement).toBe(fileDialog().querySelector('#file-title'));
+    });
+
+    it('saves the file with a cleared source as null, confirms and shows the new summary', async () => {
+      await render();
+      get.mockReturnValue(dashboardOf({ ...lex, sourceUrl: null, versionLabel: 'OJ L 334' }));
+      await openFileEdit();
+      typeInFile('versionLabel', 'OJ L 334');
+      typeInFile('sourceUrl', '');
+
+      await submitFile();
+
+      expect(updateFile).toHaveBeenCalledWith(lex.id, {
+        title: 'DORA (EUR-Lex)',
+        versionLabel: 'OJ L 334',
+        publicationDate: '2022-12-27',
+        sourceUrl: null,
+      });
+      expect(fileDialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('File saved');
+      expect(page.querySelector('.summary .tag')?.textContent?.trim()).toBe('OJ L 334');
+      expect(page.querySelector('.summary .source')).toBeNull();
+    });
+
+    it('shows the field errors and a conflict in the form', async () => {
+      updateFile.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { title: 'must not be blank' } } })));
+      updateFile.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: {} })));
+      await render();
+      await openFileEdit();
+
+      await submitFile();
+      expect(fileDialog().querySelector('[data-testid="title-error"]')?.textContent?.trim()).toBe('must not be blank');
+      expect(fileError()).toBe('Check the highlighted fields.');
+
+      typeInFile('title', 'DORA');
+      await submitFile();
+      expect(fileError()).toBe('The file could not be saved.');
+    });
+
+    it('explains and reloads when the file no longer exists', async () => {
+      updateFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await openFileEdit();
+
+      await submitFile();
+
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(fileError()).toBe('This file no longer exists. The page has been refreshed.');
+    });
+
+    it('explains other save failures and closes on cancel', async () => {
+      updateFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openFileEdit();
+
+      await submitFile();
+      expect(fileError()).toBe('The file could not be saved. Try again later.');
+
+      fileDialog().querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+      expect(fileDialog().open).toBe(false);
+    });
   });
 });

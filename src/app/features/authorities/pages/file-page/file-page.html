@@ -27,8 +27,15 @@
     </section>
   } @else if (file(); as current) {
     <div class="page-head">
-      <div class="eyebrow">File</div>
-      <h1>{{ current.title }}</h1>
+      <div>
+        <div class="eyebrow">File</div>
+        <h1>{{ current.title }}</h1>
+      </div>
+      <button class="icon-btn" type="button" title="Edit" [attr.aria-label]="'Edit ' + current.title" data-testid="edit-file" (click)="openFileEdit()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      </button>
     </div>
 
     <dl class="summary" data-testid="summary">
@@ -130,6 +137,18 @@
         [error]="mapError()"
         (pick)="map($event)"
         (cancelled)="closeMap()"
+      />
+    </dialog>
+
+    <dialog #fileDialog class="dialog" aria-labelledby="file-create-title" data-testid="file-dialog">
+      <app-file-form
+        [frameworkName]="framework()?.name ?? ''"
+        [current]="editingFile()"
+        [submitting]="fileSubmitting()"
+        [serverErrors]="fileServerErrors()"
+        [formError]="fileError()"
+        (save)="saveFile($event)"
+        (cancelled)="closeFileEdit()"
       />
     </dialog>
 
