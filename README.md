@@ -122,8 +122,9 @@ Each file's title links to its page.
   says so ("Remove them first") instead of offering Delete, and a `409` from the server shows its
   message
 - Next to the tree, the mapped controls of the selected requirement: control reference, title
-  (a link to `/controls/<id>`), rationale or "No rationale recorded", and a button that removes the
-  mapping (`DELETE /api/dashboard/mappings/{id}`)
+  (a link to `/controls/<id>`), rationale or "No rationale recorded", a pencil that edits the
+  rationale in a small dialog (`PUT /api/dashboard/mappings/{id}`; an empty rationale clears it,
+  toast `Rationale saved`) and a button that removes the mapping (`DELETE /api/dashboard/mappings/{id}`)
 - `Map control` opens a picker over every control of the library (searchable by reference or
   title) with an optional rationale; controls already mapped to the requirement are disabled.
   Picking one → `POST /api/dashboard/mappings`; a `409` (already mapped) shows the server's message
@@ -199,12 +200,12 @@ src/
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
-        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, Create/UpdateFileRequest, Create/UpdateRequirementRequest, CreateMappingRequest
+        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, Create/UpdateFileRequest, Create/UpdateRequirementRequest, Create/UpdateMappingRequest
         │   ├── data-access/authority-api.ts    POST, PUT and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST, PUT and DELETE /api/dashboard/frameworks
         │   ├── data-access/file-api.ts         POST, PUT and DELETE /api/dashboard/files
         │   ├── data-access/requirement-api.ts  POST, PUT and DELETE /api/dashboard/requirements
-        │   ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
+        │   ├── data-access/mapping-api.ts      POST, PUT and DELETE /api/dashboard/mappings
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
         │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
         │   ├── pages/framework-page/           page: breadcrumb, summary, files, create and delete dialogs
@@ -222,7 +223,8 @@ src/
         │       ├── requirement-tree/           presentational: the requirements tree, its keyboard, filter, edit and delete
         │       ├── requirement-delete-dialog/  presentational: the delete confirmation
         │       ├── requirement-form/           presentational: the create and edit form, its parent choice and validation
-        │       ├── mapped-controls-panel/      presentational: the mapped controls of a requirement
+        │       ├── mapped-controls-panel/      presentational: the mapped controls of a requirement, edit and remove
+        │       ├── rationale-form/             presentational: the rationale of a mapping, edited in a dialog
         │       ├── control-picker/             presentational: the searchable control picker with a rationale
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
         └── control-library/

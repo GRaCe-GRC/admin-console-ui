@@ -13,6 +13,7 @@ export class MappedControlsPanel {
   readonly removingId = input<string | null>(null);
   readonly error = input<string | null>(null);
   readonly mapControl = output<void>();
+  readonly edit = output<DashboardMappedControl>();
   readonly remove = output<DashboardMappedControl>();
 
   protected readonly countLabel = computed(() => {
