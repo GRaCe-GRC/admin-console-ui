@@ -5,3 +5,5 @@ export interface CreateControlRequest {
   title: string;
   statement: string | null;
 }
+
+export type UpdateControlRequest = CreateControlRequest;

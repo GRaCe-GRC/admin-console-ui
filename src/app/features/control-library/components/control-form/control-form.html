@@ -2,8 +2,13 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <div class="head">
     <div>
-      <h2 id="control-create-title">New control</h2>
-      <p data-testid="control-form-sub">{{ groupLabel() ? 'In ' + groupLabel() + '.' : 'Not in a group.' }}</p>
+      @if (current()) {
+        <h2 id="control-create-title">Edit control</h2>
+        <p data-testid="control-form-sub">Move the control to another group or parent, or change its text.</p>
+      } @else {
+        <h2 id="control-create-title">New control</h2>
+        <p data-testid="control-form-sub">{{ groupLabel() ? 'In ' + groupLabel() + '.' : 'Not in a group.' }}</p>
+      }
     </div>
     <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -13,12 +18,27 @@
   </div>
 
   <div class="body">
-    @if (parents().length > 0) {
+    @if (current()) {
+      <div class="field" [class.invalid]="fieldError('groupId')">
+        <label for="control-group">Group</label>
+        <select id="control-group" formControlName="groupId" name="groupId">
+          <option value="">No group</option>
+          @for (row of groups(); track row.group.id) {
+            <option [value]="row.group.id">{{ indent(row) }}{{ row.group.groupRef }} · {{ row.group.title }}</option>
+          }
+        </select>
+        @if (fieldError('groupId'); as message) {
+          <span class="err" data-testid="groupId-error">{{ message }}</span>
+        }
+      </div>
+    }
+
+    @if (parentOptions().length > 0) {
       <div class="field" [class.invalid]="fieldError('parentControlId')">
         <label for="control-parent">Enhancement of <small>(optional)</small></label>
         <select id="control-parent" formControlName="parentControlId" name="parentControlId">
           <option value="">None: a control of its own</option>
-          @for (row of parents(); track row.control.id) {
+          @for (row of parentOptions(); track row.control.id) {
             <option [value]="row.control.id">{{ indent(row) }}{{ row.control.controlRef }} {{ row.control.title }}</option>
           }
         </select>
@@ -85,6 +105,6 @@
 
   <div class="foot">
     <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
-    <button class="btn primary" type="submit" [disabled]="submitting()">Create control</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()">{{ current() ? 'Save' : 'Create control' }}</button>
   </div>
 </form>

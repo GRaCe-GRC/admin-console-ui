@@ -123,4 +123,16 @@ describe('ControlGroupTree', () => {
     expect(element.querySelector('[data-testid="groups-empty"]')).toBeNull();
     expect(node('group-ungrouped').querySelector('.count-chip')?.getAttribute('aria-label')).toBe('1 control');
   });
+
+  it('emits the group to edit from its edit button', () => {
+    render([ac, ia]);
+    const edited: DashboardControlGroup[] = [];
+    fixture.componentInstance.edit.subscribe((group) => edited.push(group));
+
+    const button = node('edit-group-AC.1') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('Edit AC.1 Account policies');
+    button.click();
+
+    expect(edited).toEqual([ac1]);
+  });
 });

@@ -134,4 +134,50 @@ describe('ControlGroupForm', () => {
     expect(element.querySelector<HTMLSelectElement>('select')!.value).toBe('');
     expect(document.activeElement).toBe(ref);
   });
+
+  describe('in edit mode', () => {
+    let saved: CreateControlGroupRequest[];
+
+    beforeEach(() => {
+      saved = [];
+      fixture.componentInstance.save.subscribe((request) => saved.push(request));
+      fixture.componentRef.setInput('current', { parentGroupId: 'g-ac', groupRef: 'AC.1', title: 'Account policies' });
+      fixture.detectChanges();
+    });
+
+    it('shows the current values with an edit title and Save', () => {
+      expect(element.querySelector('h2')?.textContent?.trim()).toBe('Edit control group');
+      expect(element.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
+      expect(element.querySelector<HTMLSelectElement>('select')!.value).toBe('g-ac');
+      expect(element.querySelector<HTMLInputElement>('#control-group-ref')!.value).toBe('AC.1');
+      expect(element.querySelector<HTMLInputElement>('#control-group-title')!.value).toBe('Account policies');
+    });
+
+    it('emits save with every field and a cleared parent as null', () => {
+      choose('');
+      type('title', ' Account rules ');
+      submit();
+
+      expect(saved).toEqual([{ parentGroupId: null, groupRef: 'AC.1', title: 'Account rules' }]);
+      expect(created).toEqual([]);
+    });
+
+    it('goes back to the current values on reset', () => {
+      type('groupRef', 'XX');
+      fixture.componentInstance.reset();
+
+      expect(element.querySelector<HTMLInputElement>('#control-group-ref')!.value).toBe('AC.1');
+    });
+
+    it('fills a new group when the current values change and empties the form without them', () => {
+      fixture.componentRef.setInput('current', { parentGroupId: null, groupRef: 'AC', title: 'Access Control' });
+      fixture.detectChanges();
+      expect(element.querySelector<HTMLInputElement>('#control-group-ref')!.value).toBe('AC');
+
+      fixture.componentRef.setInput('current', null);
+      fixture.detectChanges();
+      expect(element.querySelector<HTMLInputElement>('#control-group-ref')!.value).toBe('');
+      expect(element.querySelector('h2')?.textContent?.trim()).toBe('New control group');
+    });
+  });
 });

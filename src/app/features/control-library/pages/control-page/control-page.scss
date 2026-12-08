@@ -35,6 +35,38 @@
   font-weight: 600;
 }
 
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.icon-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+  transition: all 0.12s ease;
+
+  &:hover {
+    color: var(--link);
+    background: var(--select);
+    border-color: var(--select);
+  }
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
 .page-head h1,
 .not-found h1 {
   margin: 0;

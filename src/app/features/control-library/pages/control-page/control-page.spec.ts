@@ -13,7 +13,9 @@ import {
 } from '../../../../core/dashboard/dashboard';
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { ControlApi } from '../../data-access/control-api';
 import { MappingApi } from '../../data-access/mapping-api';
+import { UpdateControlRequest } from '../../models/control';
 import { CreateMappingRequest } from '../../models/mapping';
 import { ControlPage } from './control-page';
 
@@ -109,6 +111,7 @@ describe('ControlPage', () => {
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let create: ReturnType<typeof vi.fn<(request: CreateMappingRequest) => Observable<void>>>;
+  let update: ReturnType<typeof vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let fixture: ComponentFixture<ControlPage>;
@@ -154,6 +157,7 @@ describe('ControlPage', () => {
     get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf([ac]));
     create = vi.fn<(request: CreateMappingRequest) => Observable<void>>(() => of(undefined));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+    update = vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
     TestBed.configureTestingModule({
       imports: [ControlPage],
@@ -161,6 +165,7 @@ describe('ControlPage', () => {
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
         { provide: MappingApi, useValue: { create, delete: remove } },
+        { provide: ControlApi, useValue: { update } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -356,6 +361,128 @@ describe('ControlPage', () => {
       remove.mockReturnValue(of(undefined));
       await click('unmap-Art. 9');
       expect(page.querySelector('[data-testid="remove-error"]')).toBeNull();
+    });
+  });
+
+  describe('editing the control', () => {
+    function editDialog(): HTMLDialogElement {
+      return page.querySelector<HTMLDialogElement>('[data-testid="edit-dialog"]')!;
+    }
+
+    function field(name: string): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
+      return editDialog().querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${name}"]`)!;
+    }
+
+    function options(name: string): string[] {
+      return Array.from(editDialog().querySelectorAll<HTMLOptionElement>(`select[name="${name}"] option`)).map((option) => option.value);
+    }
+
+    async function submit(): Promise<void> {
+      editDialog().querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    function formError(): string | undefined {
+      return editDialog().querySelector('[data-testid="create-error"]')?.textContent?.trim();
+    }
+
+    it('opens the form with the current values from the edit button', async () => {
+      await render();
+      expect(page.querySelector('[data-testid="edit-control"]')?.getAttribute('aria-label')).toBe('Edit AC-6');
+
+      await click('edit-control');
+
+      expect(editDialog().open).toBe(true);
+      expect(editDialog().querySelector('h2')?.textContent?.trim()).toBe('Edit control');
+      expect(options('groupId')).toEqual(['', 'g-ac']);
+      expect(field('groupId').value).toBe('g-ac');
+      expect(editDialog().querySelector('select[name="parentControlId"]')).toBeNull();
+      expect(field('controlRef').value).toBe('AC-6');
+      expect(field('statement').value).toBe('Employ the principle of least privilege.');
+      expect(document.activeElement).toBe(field('controlRef'));
+    });
+
+    it('offers the other controls of the group as the parent of an enhancement', async () => {
+      await render(ac61.id);
+
+      await click('edit-control');
+
+      expect(options('parentControlId')).toEqual(['', 'c-ac6', 'c-ac62']);
+      expect(field('parentControlId').value).toBe('c-ac6');
+    });
+
+    it('saves, closes the dialog, confirms and reloads', async () => {
+      await render();
+      await click('edit-control');
+      field('title').value = 'Least Privilege Access';
+      field('title').dispatchEvent(new Event('input'));
+
+      await submit();
+
+      expect(update).toHaveBeenCalledWith('c-ac6', {
+        groupId: 'g-ac',
+        parentControlId: null,
+        controlRef: 'AC-6',
+        title: 'Least Privilege Access',
+        statement: 'Employ the principle of least privilege.',
+      });
+      expect(editDialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Control saved');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the server message for a parent loop', async () => {
+      const detail = 'A control cannot enhance itself or one of its enhancements';
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { detail } })));
+      await render(ac61.id);
+      await click('edit-control');
+
+      await submit();
+
+      expect(editDialog().open).toBe(true);
+      expect(formError()).toBe(detail);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('shows field errors, duplicates, missing controls and other failures', async () => {
+      await render();
+      await click('edit-control');
+
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { title: 'must not be blank' } } })));
+      await submit();
+      expect(editDialog().querySelector('[data-testid="title-error"]')?.textContent?.trim()).toBe('must not be blank');
+      expect(formError()).toBe('Check the highlighted fields.');
+      field('title').value = 'Least Privilege';
+      field('title').dispatchEvent(new Event('input'));
+
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: {} })));
+      await submit();
+      expect(formError()).toBe('A control with this reference already exists.');
+
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: {} })));
+      await submit();
+      expect(formError()).toBe('The control could not be saved. Try again later.');
+
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await submit();
+      expect(formError()).toBe('The control could not be saved. Try again later.');
+      expect(get).toHaveBeenCalledTimes(1);
+
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await submit();
+      expect(formError()).toBe('The control, its group or the control it enhances no longer exists. The page has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('closes on cancel', async () => {
+      await render();
+      await click('edit-control');
+
+      editDialog().querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+
+      expect(editDialog().open).toBe(false);
+      expect(update).not.toHaveBeenCalled();
     });
   });
 });

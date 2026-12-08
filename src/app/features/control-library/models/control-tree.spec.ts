@@ -1,5 +1,5 @@
 import { DashboardControl, DashboardControlGroup } from '../../../core/dashboard/dashboard';
-import { controlEntries, controlRows, groupRows } from './control-tree';
+import { controlEntries, controlRows, groupRows, subtreeIds } from './control-tree';
 
 describe('control tree', () => {
   function control(controlRef: string, enhancements: DashboardControl[] = []): DashboardControl {
@@ -22,12 +22,12 @@ describe('control tree', () => {
   it('lists nested groups depth first with their depth', () => {
     const rows = groupRows([group('AC', [group('AC.1', [group('AC.1.a')]), group('AC.2')]), group('IA')]);
 
-    expect(rows.map((row) => [row.group.groupRef, row.depth])).toEqual([
-      ['AC', 0],
-      ['AC.1', 1],
-      ['AC.1.a', 2],
-      ['AC.2', 1],
-      ['IA', 0],
+    expect(rows.map((row) => [row.group.groupRef, row.depth, row.parent?.groupRef ?? null])).toEqual([
+      ['AC', 0, null],
+      ['AC.1', 1, 'AC'],
+      ['AC.1.a', 2, 'AC.1'],
+      ['AC.2', 1, 'AC'],
+      ['IA', 0, null],
     ]);
   });
 
@@ -61,5 +61,21 @@ describe('control tree', () => {
       ['AC-1', 'AC.1', null],
       ['PM-1', null, null],
     ]);
+  });
+
+  it('collects a node and everything below it at any depth', () => {
+    const ac = group('AC', [group('AC.1', [group('AC.1.a')]), group('AC.2')]);
+    const ac6 = control('AC-6', [control('AC-6(1)', [control('AC-6(1)(a)')])]);
+
+    expect([...subtreeIds(ac, (node) => node.children)]).toEqual(['AC', 'AC.1', 'AC.2', 'AC.1.a']);
+    expect([...subtreeIds(ac.children[1], (node) => node.children)]).toEqual(['AC.2']);
+    expect([...subtreeIds(ac6, (node) => node.enhancements)]).toEqual(['AC-6', 'AC-6(1)', 'AC-6(1)(a)']);
+  });
+
+  it('visits a node seen twice only once', () => {
+    const shared = group('AC.1');
+    const ac = group('AC', [shared, shared]);
+
+    expect([...subtreeIds(ac, (node) => node.children)]).toEqual(['AC', 'AC.1']);
   });
 });

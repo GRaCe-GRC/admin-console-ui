@@ -23,11 +23,25 @@
     </section>
   } @else if (entry(); as current) {
     <div class="page-head">
-      <div class="eyebrow">Control</div>
-      <h1>{{ current.control.controlRef }} {{ current.control.title }}</h1>
-      @if (current.control.statement) {
-        <p class="lede" data-testid="statement">{{ current.control.statement }}</p>
-      }
+      <div>
+        <div class="eyebrow">Control</div>
+        <h1>{{ current.control.controlRef }} {{ current.control.title }}</h1>
+        @if (current.control.statement) {
+          <p class="lede" data-testid="statement">{{ current.control.statement }}</p>
+        }
+      </div>
+      <button
+        class="icon-btn edit"
+        type="button"
+        title="Edit"
+        [attr.aria-label]="'Edit ' + current.control.controlRef"
+        data-testid="edit-control"
+        (click)="openEdit()"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+        </svg>
+      </button>
     </div>
 
     <dl class="summary" data-testid="summary">
@@ -84,6 +98,20 @@
       </div>
       <app-mapped-requirement-table [mappings]="mappings()" [removing]="removing()" (remove)="unmap($event)" />
     </section>
+
+    <dialog #editDialog class="dialog" aria-labelledby="control-create-title" data-testid="edit-dialog">
+      <app-control-form
+        [current]="editing()"
+        [groups]="groups()"
+        [ungrouped]="ungroupedRows()"
+        [excludedIds]="excludedIds()"
+        [submitting]="saving()"
+        [serverErrors]="editFieldErrors()"
+        [formError]="editError()"
+        (save)="save($event)"
+        (cancelled)="closeEdit()"
+      />
+    </dialog>
 
     <dialog #mapDialog class="dialog wide" aria-labelledby="map-requirement-title" data-testid="map-dialog">
       <app-requirement-picker

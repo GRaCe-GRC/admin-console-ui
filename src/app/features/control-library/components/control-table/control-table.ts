@@ -12,6 +12,7 @@ import { ControlRow } from '../../models/control-tree';
 export class ControlTable {
   readonly rows = input.required<ControlRow[]>();
   readonly emptyText = input('');
+  readonly edit = output<DashboardControl>();
   readonly remove = output<DashboardControl>();
 
   protected mappedLabel(row: ControlRow): string {
