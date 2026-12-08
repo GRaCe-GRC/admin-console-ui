@@ -1,0 +1,42 @@
+<div class="head">
+  <div>
+    <h2 id="requirement-delete-title">Delete requirement?</h2>
+    @if (requirement()) {
+      @if (childCount() > 0) {
+        <p data-testid="requirement-delete-text"><b>{{ label() }}</b></p>
+      } @else {
+        <p data-testid="requirement-delete-text"><b>{{ label() }}</b> will be removed from the regulatory database. This cannot be undone.</p>
+      }
+    }
+  </div>
+  <button class="close" type="button" aria-label="Close" data-testid="requirement-delete-close" (click)="cancelled.emit()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  </button>
+</div>
+
+@if (blockedMessage(); as message) {
+  <p class="notice warn" data-testid="requirement-delete-blocked">{{ message }}</p>
+}
+
+@if (error(); as message) {
+  <p class="form-error" role="alert" data-testid="requirement-delete-error">{{ message }}</p>
+}
+
+<div class="foot">
+  @if (childCount() > 0) {
+    <button class="btn" type="button" data-testid="cancel-requirement-delete" (click)="cancelled.emit()">Close</button>
+  } @else {
+    <button class="btn" type="button" data-testid="cancel-requirement-delete" (click)="cancelled.emit()">Cancel</button>
+    <button
+      class="btn danger"
+      type="button"
+      data-testid="confirm-requirement-delete"
+      [disabled]="deleting() || !requirement()"
+      (click)="confirm()"
+    >
+      Delete
+    </button>
+  }
+</div>

@@ -78,10 +78,15 @@
           <button class="toggle" type="button" data-testid="unmapped" [attr.aria-pressed]="unmappedOnly()" (click)="toggleUnmapped()">
             Unmapped only
           </button>
+          <button class="add-btn" type="button" aria-label="New requirement" title="New requirement" data-testid="add" (click)="openCreate()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
         </div>
       </div>
       @if (requirements().length === 0) {
-        <p class="state" data-testid="empty">This file has no requirements yet.</p>
+        <p class="state" data-testid="empty">This file has no requirements yet. Use the + button to add one.</p>
       } @else if (unmappedOnly() && allMapped()) {
         <p class="state" data-testid="all-mapped">Every provision in this file has a mapped control.</p>
       } @else {
@@ -90,8 +95,30 @@
           [selectedId]="selectedId()"
           [unmappedOnly]="unmappedOnly()"
           (selected)="select($event)"
+          (remove)="askToDelete($event)"
         />
       }
     </section>
+
+    <dialog #createDialog class="dialog" aria-labelledby="requirement-create-title" data-testid="create-dialog">
+      <app-requirement-form
+        [options]="options()"
+        [submitting]="submitting()"
+        [serverErrors]="serverErrors()"
+        [formError]="createError()"
+        (create)="create($event)"
+        (cancelled)="closeCreate()"
+      />
+    </dialog>
+
+    <dialog #deleteDialog class="dialog" aria-labelledby="requirement-delete-title" data-testid="delete-dialog">
+      <app-requirement-delete-dialog
+        [requirement]="deleteTarget()"
+        [deleting]="deleting()"
+        [error]="deleteError()"
+        (confirmed)="delete($event)"
+        (cancelled)="closeDelete()"
+      />
+    </dialog>
   }
 </div>

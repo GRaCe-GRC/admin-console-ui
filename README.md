@@ -5,7 +5,7 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
 > frameworks), a framework page at `/frameworks/<id>` (its files, with coverage; create and
-> delete files), a file page at `/files/<id>` (its requirements as a tree) and the control library at `/control-library` (groups and controls; create and delete them) with a
+> delete files), a file page at `/files/<id>` (its requirements as a tree; create and delete requirements) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
 > `GET /api/dashboard`.
 
@@ -90,9 +90,18 @@ Each file's title links to its page.
 - The requirements as a tree (`role="tree"`): provision, heading, text (two lines at most) and
   the number of mapped controls. The top level starts expanded; the chevron expands and collapses
   a node. Keyboard: up and down move, right expands or moves into the children, left collapses or
-  moves to the parent, Home and End, Enter or Space selects. Selecting a requirement highlights it
+  moves to the parent, Home and End, Enter or Space selects, Delete asks to delete. Selecting a
+  requirement highlights it
 - `Unmapped only` shows the lowest-level provisions without a mapped control and their ancestors,
   all expanded; when there are none: "Every provision in this file has a mapped control."
+- A form to create a requirement (provision required, heading at most 255 characters, text, and a
+  parent: the selected requirement by default, or Top level) → `POST /api/dashboard/requirements`
+  with the file's id. The new requirement is selected and its parent expanded. Field errors (`400`)
+  are shown next to the fields; a duplicate provision (`409`) or a parent in another file (`400`)
+  shows the server's message
+- A delete confirmation (`DELETE /api/dashboard/requirements/{id}`) from the bin on each node. A
+  requirement that still has child requirements cannot be deleted: the dialog says so instead of
+  offering Delete, and a `409` from the server shows its message
 - An unknown id shows "File not found" with a link back to the authorities
 
 ## Control library
@@ -140,7 +149,7 @@ The data comes from one call, `GET /api/dashboard`, which returns the whole tree
 frameworks, files, requirements, coverage, mappings and the control library). `DashboardStore`
 loads it once and every page reads it from there; after each create or delete the page calls
 `reload()`. Writes go to their own endpoints (`POST`/`DELETE /api/dashboard/authorities`,
-`/api/dashboard/frameworks`, `/api/dashboard/files`, `/api/dashboard/control-groups`, `/api/dashboard/controls` and
+`/api/dashboard/frameworks`, `/api/dashboard/files`, `/api/dashboard/requirements`, `/api/dashboard/control-groups`, `/api/dashboard/controls` and
 `/api/dashboard/mappings`).
 
 ## Project structure
@@ -165,14 +174,15 @@ src/
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
-        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest, CreateFileRequest
+        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest, CreateFileRequest, CreateRequirementRequest
         │   ├── data-access/authority-api.ts    POST and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST and DELETE /api/dashboard/frameworks
         │   ├── data-access/file-api.ts         POST and DELETE /api/dashboard/files
+        │   ├── data-access/requirement-api.ts  POST and DELETE /api/dashboard/requirements
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
         │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
         │   ├── pages/framework-page/           page: breadcrumb, summary, files, create and delete dialogs
-        │   ├── pages/file-page/                page: breadcrumb, summary, requirements tree, Unmapped only
+        │   ├── pages/file-page/                page: breadcrumb, summary, requirements tree, create and delete dialogs
         │   └── components/
         │       ├── authority-table/            presentational: the table, a link and a delete action per row
         │       ├── authority-delete-dialog/    presentational: the delete confirmation
@@ -184,6 +194,8 @@ src/
         │       ├── file-delete-dialog/         presentational: the delete confirmation
         │       ├── file-form/                  presentational: the create form and its validation
         │       ├── requirement-tree/           presentational: the requirements tree, its keyboard and filter
+        │       ├── requirement-delete-dialog/  presentational: the delete confirmation
+        │       ├── requirement-form/           presentational: the create form, its parent choice and validation
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
         └── control-library/
             ├── control-library.routes.ts       feature routes, lazy-loaded at /control-library ('' and ':groupId')

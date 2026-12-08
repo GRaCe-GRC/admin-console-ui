@@ -23,8 +23,9 @@ export class RequirementTree {
   readonly selectedId = input<string | null>(null);
   readonly unmappedOnly = input(false);
   readonly selected = output<DashboardRequirement>();
+  readonly remove = output<DashboardRequirement>();
 
-  private readonly toggled = signal<ReadonlySet<string>>(new Set());
+  private readonly overrides = signal<ReadonlyMap<string, boolean>>(new Map());
   private readonly activeId = signal<string | null>(null);
 
   protected readonly rows = computed(() => {
@@ -42,6 +43,10 @@ export class RequirementTree {
     return ids[0] ?? null;
   });
 
+  expand(id: string): void {
+    this.overrides.update((current) => new Map(current).set(id, true));
+  }
+
   protected mappedLabel(requirement: DashboardRequirement): string {
     const count = requirement.mappedControls.length;
     return `${count} mapped ${count === 1 ? 'control' : 'controls'}`;
@@ -49,7 +54,10 @@ export class RequirementTree {
 
   protected onClick(row: TreeRow, event: MouseEvent): void {
     this.activeId.set(row.requirement.id);
-    if ((event.target as HTMLElement).closest('.twisty')) {
+    const target = event.target as HTMLElement;
+    if (target.closest('.icon-btn')) {
+      this.remove.emit(row.requirement);
+    } else if (target.closest('.twisty')) {
       this.toggle(row);
     } else {
       this.selected.emit(row.requirement);
@@ -90,6 +98,9 @@ export class RequirementTree {
       case ' ':
         this.selected.emit(row.requirement);
         break;
+      case 'Delete':
+        this.remove.emit(row.requirement);
+        break;
       default:
         return;
     }
@@ -100,15 +111,7 @@ export class RequirementTree {
     if (this.unmappedOnly()) {
       return;
     }
-    this.toggled.update((current) => {
-      const next = new Set(current);
-      if (next.has(row.requirement.id)) {
-        next.delete(row.requirement.id);
-      } else {
-        next.add(row.requirement.id);
-      }
-      return next;
-    });
+    this.overrides.update((current) => new Map(current).set(row.requirement.id, !row.expanded));
   }
 
   private focus(row: TreeRow | undefined): void {
@@ -123,7 +126,7 @@ export class RequirementTree {
     const shown = requirements.filter((requirement) => this.isShown(requirement));
     shown.forEach((requirement, index) => {
       const hasChildren = requirement.children.some((child) => this.isShown(child));
-      const expanded = hasChildren && (this.unmappedOnly() || (level === 1) !== this.toggled().has(requirement.id));
+      const expanded = hasChildren && (this.unmappedOnly() || (this.overrides().get(requirement.id) ?? level === 1));
       rows.push({ requirement, level, parentId, position: index + 1, siblings: shown.length, hasChildren, expanded });
       if (expanded) {
         this.addRows(requirement.children, level + 1, requirement.id, rows);

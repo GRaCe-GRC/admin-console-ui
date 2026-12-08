@@ -178,6 +178,32 @@
   }
 }
 
+.add-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--green-2), var(--green));
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(15, 123, 95, 0.32);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(15, 123, 95, 0.4);
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 @media (max-width: 560px) {
   .page-head h1 {
     font-size: 1.4rem;

@@ -205,6 +205,30 @@ describe('RequirementTree', () => {
     expect(document.activeElement).toBe(node('7'));
   });
 
+  it('emits the requirement to remove from its delete button and the Delete key without selecting it', () => {
+    render([art5, art6]);
+    const removed: DashboardRequirement[] = [];
+    fixture.componentInstance.remove.subscribe((value) => removed.push(value));
+
+    const button = node('5(1)').querySelector<HTMLButtonElement>('[data-testid="delete-5(1)"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Delete 5(1)');
+    expect(button.getAttribute('tabindex')).toBe('-1');
+    button.click();
+    press('6', 'Delete');
+
+    expect(removed).toEqual([art51, art6]);
+    expect(selected).toEqual([]);
+  });
+
+  it('expands a node on request', () => {
+    render([art5, art6]);
+
+    fixture.componentInstance.expand(art52.id);
+    fixture.detectChanges();
+
+    expect(refs()).toEqual(['5', '5(1)', '5(2)', '5(2)(a)', '6']);
+  });
+
   it('renders nothing when there are no requirements', () => {
     render([]);
 

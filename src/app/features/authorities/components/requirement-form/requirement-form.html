@@ -1,0 +1,94 @@
+<div class="band"></div>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <div>
+      <h2 id="requirement-create-title">New requirement</h2>
+      <p data-testid="placement">{{ placement() }}</p>
+    </div>
+    <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="field" [class.invalid]="fieldError('provisionRef')">
+      <label for="requirement-provision">Provision</label>
+      <input
+        #provisionInput
+        id="requirement-provision"
+        formControlName="provisionRef"
+        name="provisionRef"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. Art. 5(2)"
+        [attr.aria-invalid]="fieldError('provisionRef') ? true : null"
+        [attr.aria-describedby]="fieldError('provisionRef') ? 'requirement-provision-error' : null"
+      />
+      @if (fieldError('provisionRef'); as message) {
+        <span class="err" id="requirement-provision-error" data-testid="provisionRef-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('heading')">
+      <label for="requirement-heading">Heading <small>(optional)</small></label>
+      <input
+        id="requirement-heading"
+        formControlName="heading"
+        name="heading"
+        maxlength="255"
+        autocomplete="off"
+        placeholder="e.g. Governance and organisation"
+        [attr.aria-invalid]="fieldError('heading') ? true : null"
+        [attr.aria-describedby]="fieldError('heading') ? 'requirement-heading-error' : null"
+      />
+      @if (fieldError('heading'); as message) {
+        <span class="err" id="requirement-heading-error" data-testid="heading-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('text')">
+      <label for="requirement-text">Text <small>(optional)</small></label>
+      <textarea
+        id="requirement-text"
+        formControlName="text"
+        name="text"
+        placeholder="The requirement as written in the file"
+        [attr.aria-invalid]="fieldError('text') ? true : null"
+        [attr.aria-describedby]="fieldError('text') ? 'requirement-text-error' : null"
+      ></textarea>
+      @if (fieldError('text'); as message) {
+        <span class="err" id="requirement-text-error" data-testid="text-error">{{ message }}</span>
+      }
+    </div>
+
+    <div class="field" [class.invalid]="fieldError('parentRequirementId')">
+      <label for="requirement-parent">Parent <small>(optional)</small></label>
+      <select
+        id="requirement-parent"
+        formControlName="parentRequirementId"
+        name="parentRequirementId"
+        [attr.aria-invalid]="fieldError('parentRequirementId') ? true : null"
+        [attr.aria-describedby]="fieldError('parentRequirementId') ? 'requirement-parent-error' : null"
+      >
+        <option value="">Top level</option>
+        @for (option of indented(); track option.id) {
+          <option [value]="option.id">{{ option.label }}</option>
+        }
+      </select>
+      @if (fieldError('parentRequirementId'); as message) {
+        <span class="err" id="requirement-parent-error" data-testid="parentRequirementId-error">{{ message }}</span>
+      }
+    </div>
+
+    @if (formError(); as message) {
+      <p class="form-error" role="alert" data-testid="create-error">{{ message }}</p>
+    }
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()">Create requirement</button>
+  </div>
+</form>
