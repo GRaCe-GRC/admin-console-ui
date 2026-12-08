@@ -6,6 +6,7 @@ import { polyfillDialog } from '../../../../../testing/dialog';
 import {
   Dashboard,
   DashboardAuthority,
+  DashboardControl,
   DashboardFile,
   DashboardFramework,
   DashboardMappedControl,
@@ -13,7 +14,9 @@ import {
 } from '../../../../core/dashboard/dashboard';
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
+import { CreateMappingRequest } from '../../models/mapping';
 import { CreateRequirementRequest } from '../../models/requirement';
 import { FilePage } from './file-page';
 
@@ -76,14 +79,26 @@ describe('FilePage', () => {
     frameworks: [{ ...dora, id: '1b2c3d4e-0000-4000-8000-000000000009', name: 'MiCA', files: [] }, dora],
   };
 
+  function control(controlRef: string, id: string, title: string): DashboardControl {
+    return { id, controlRef, title, statement: null, createdAt: '2026-10-05T09:00:00Z', createdBy: 'admin-console', mappedRequirements: [], enhancements: [] };
+  }
+  const ac2 = control('AC-2', mapping.controlId, 'Account Management');
+  const ac3 = control('AC-3', '3c4d5e6f-0000-4000-8000-000000000002', 'Access Enforcement');
+
   function dashboardOf(file: DashboardFile): Observable<Dashboard> {
-    return of({ authorities: [{ ...eba, frameworks: [eba.frameworks[0], { ...dora, files: [file] }] }], controlGroups: [], ungroupedControls: [] });
+    return of({
+      authorities: [{ ...eba, frameworks: [eba.frameworks[0], { ...dora, files: [file] }] }],
+      controlGroups: [{ id: 'g-ac', groupRef: 'AC', title: 'Access Control', createdAt: '2026-10-05T09:00:00Z', createdBy: 'admin-console', controls: [ac2], children: [] }],
+      ungroupedControls: [ac3],
+    });
   }
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let create: ReturnType<typeof vi.fn<(request: CreateRequirementRequest) => Observable<string | null>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
+  let createMapping: ReturnType<typeof vi.fn<(request: CreateMappingRequest) => Observable<void>>>;
+  let removeMapping: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let fixture: ComponentFixture<FilePage>;
   let page: HTMLElement;
 
@@ -158,12 +173,15 @@ describe('FilePage', () => {
     create = vi.fn<(request: CreateRequirementRequest) => Observable<string | null>>(() => of('id-new'));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
+    createMapping = vi.fn<(request: CreateMappingRequest) => Observable<void>>(() => of(undefined));
+    removeMapping = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [FilePage],
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
         { provide: RequirementApi, useValue: { create, delete: remove } },
+        { provide: MappingApi, useValue: { create: createMapping, delete: removeMapping } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -503,5 +521,163 @@ describe('FilePage', () => {
     await askToDelete('Art. 6');
     expect(page.querySelector('[data-testid="requirement-delete-error"]')).toBeNull();
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  async function openMap(): Promise<void> {
+    page.querySelector<HTMLButtonElement>('[data-testid="map-open"]')!.click();
+    await settle();
+  }
+
+  async function pick(ref: string): Promise<void> {
+    page.querySelector<HTMLButtonElement>(`[data-testid="pick-${ref}"]`)!.click();
+    await settle();
+  }
+
+  it('asks to select a requirement before showing mapped controls', async () => {
+    await render();
+
+    expect(text('panel-empty')).toBe('Select a requirement to see and map its controls.');
+  });
+
+  it('shows the mapped controls of the selected requirement', async () => {
+    await render();
+
+    await select('Art. 5(1)');
+
+    expect(text('panel-requirement')).toBe('Art. 5(1) Heading Art. 5(1)');
+    expect(text('panel-count')).toBe('1 control');
+    expect(page.querySelector('[data-testid="mapping-AC-2"] a')?.getAttribute('href')).toBe(`/controls/${mapping.controlId}`);
+  });
+
+  it('opens the picker over every control, with the mapped ones disabled', async () => {
+    await render();
+    await select('Art. 5(1)');
+
+    await openMap();
+
+    expect(dialog('map-dialog').open).toBe(true);
+    expect(text('map-sub')).toBe('Art. 5(1) Heading Art. 5(1)');
+    expect(page.querySelector<HTMLButtonElement>('[data-testid="pick-AC-2"]')!.disabled).toBe(true);
+    expect(page.querySelector<HTMLButtonElement>('[data-testid="pick-AC-3"]')!.disabled).toBe(false);
+    expect(document.activeElement).toBe(page.querySelector('#map-search'));
+  });
+
+  it('maps the picked control with its rationale, closes the picker, confirms and reloads', async () => {
+    await render();
+    await select('Art. 5(2)');
+    get.mockReturnValue(
+      dashboardOf({
+        ...lex,
+        requirements: [{ ...art5, children: [art51, { ...art52, mappedControls: [{ ...mapping, mappingId: 'new', controlId: ac3.id, controlRef: 'AC-3' }] }] }, art6],
+      }),
+    );
+    await openMap();
+    page.querySelector<HTMLTextAreaElement>('#map-rationale')!.value = 'Enforces the roles';
+
+    await pick('AC-3');
+
+    expect(createMapping).toHaveBeenCalledWith({ requirementId: art52.id, controlId: ac3.id, rationale: 'Enforces the roles' });
+    expect(dialog('map-dialog').open).toBe(false);
+    expect(show).toHaveBeenCalledWith('Control mapped');
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(text('panel-count')).toBe('1 control');
+  });
+
+  it('shows the server message and reloads for a pair that is already mapped', async () => {
+    const detail = 'The requirement is already mapped to the control';
+    createMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail } })));
+    await render();
+    await select('Art. 5(2)');
+    await openMap();
+
+    await pick('AC-3');
+
+    expect(dialog('map-dialog').open).toBe(true);
+    expect(text('map-error')).toBe(detail);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('falls back to default messages for mapping errors', async () => {
+    await render();
+    await select('Art. 5(2)');
+    const cases: [number, string][] = [
+      [409, 'This control is already mapped to the requirement.'],
+      [404, 'The requirement or the control no longer exists.'],
+      [400, 'The control could not be mapped.'],
+      [502, 'The control could not be mapped. Try again later.'],
+    ];
+    for (const [status, message] of cases) {
+      createMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: {} })));
+      await openMap();
+      await pick('AC-3');
+      expect(text('map-error')).toBe(message);
+    }
+  });
+
+  it('clears an earlier mapping error and closes the picker on Close', async () => {
+    createMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+    await render();
+    await select('Art. 5(2)');
+    await openMap();
+    await pick('AC-3');
+
+    page.querySelector<HTMLButtonElement>('[data-testid="map-cancel"]')!.click();
+    await settle();
+    expect(dialog('map-dialog').open).toBe(false);
+
+    await openMap();
+    expect(page.querySelector('[data-testid="map-error"]')).toBeNull();
+  });
+
+  it('removes a mapping, confirms and reloads', async () => {
+    await render();
+    await select('Art. 5(1)');
+    get.mockReturnValue(dashboardOf({ ...lex, requirements: [{ ...art5, children: [{ ...art51, mappedControls: [] }, art52] }, art6] }));
+
+    page.querySelector<HTMLButtonElement>('[data-testid="unmap-AC-2"]')!.click();
+    await settle();
+
+    expect(removeMapping).toHaveBeenCalledWith(mapping.mappingId);
+    expect(show).toHaveBeenCalledWith('Mapping removed');
+    expect(text('no-mappings')).toBe('No controls mapped to this requirement yet.');
+  });
+
+  it('explains when the mapping no longer exists and reloads', async () => {
+    removeMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    await render();
+    await select('Art. 5(1)');
+
+    page.querySelector<HTMLButtonElement>('[data-testid="unmap-AC-2"]')!.click();
+    await settle();
+
+    expect(text('panel-error')).toBe('This mapping no longer exists. The list has been refreshed.');
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('explains other remove failures and clears the message when another requirement is selected', async () => {
+    removeMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+    await render();
+    await select('Art. 5(1)');
+
+    page.querySelector<HTMLButtonElement>('[data-testid="unmap-AC-2"]')!.click();
+    await settle();
+    expect(text('panel-error')).toBe('The mapping could not be removed. Try again later.');
+
+    await select('Art. 5(1)');
+    expect(text('panel-error')).toBe('The mapping could not be removed. Try again later.');
+
+    await select('Art. 6');
+    expect(page.querySelector('[data-testid="panel-error"]')).toBeNull();
+  });
+
+  it('empties the panel when the selected requirement is deleted', async () => {
+    await render();
+    await select('Art. 6');
+    await askToDelete('Art. 6');
+
+    await confirmDelete();
+
+    expect(text('panel-empty')).toBe('Select a requirement to see and map its controls.');
   });
 });

@@ -5,7 +5,7 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
 > frameworks), a framework page at `/frameworks/<id>` (its files, with coverage; create and
-> delete files), a file page at `/files/<id>` (its requirements as a tree; create and delete requirements) and the control library at `/control-library` (groups and controls; create and delete them) with a
+> delete files), a file page at `/files/<id>` (its requirements as a tree; create and delete requirements; map controls to them) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
 > `GET /api/dashboard`.
 
@@ -102,6 +102,12 @@ Each file's title links to its page.
 - A delete confirmation (`DELETE /api/dashboard/requirements/{id}`) from the bin on each node. A
   requirement that still has child requirements cannot be deleted: the dialog says so instead of
   offering Delete, and a `409` from the server shows its message
+- Next to the tree, the mapped controls of the selected requirement: control reference, title
+  (a link to `/controls/<id>`), rationale or "No rationale recorded", and a button that removes the
+  mapping (`DELETE /api/dashboard/mappings/{id}`)
+- `Map control` opens a picker over every control of the library (searchable by reference or
+  title) with an optional rationale; controls already mapped to the requirement are disabled.
+  Picking one → `POST /api/dashboard/mappings`; a `409` (already mapped) shows the server's message
 - An unknown id shows "File not found" with a link back to the authorities
 
 ## Control library
@@ -174,15 +180,16 @@ src/
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
-        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest, CreateFileRequest, CreateRequirementRequest
+        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest, CreateFileRequest, CreateRequirementRequest, CreateMappingRequest
         │   ├── data-access/authority-api.ts    POST and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST and DELETE /api/dashboard/frameworks
         │   ├── data-access/file-api.ts         POST and DELETE /api/dashboard/files
         │   ├── data-access/requirement-api.ts  POST and DELETE /api/dashboard/requirements
+        │   ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
         │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
         │   ├── pages/framework-page/           page: breadcrumb, summary, files, create and delete dialogs
-        │   ├── pages/file-page/                page: breadcrumb, summary, requirements tree, create and delete dialogs
+        │   ├── pages/file-page/                page: breadcrumb, summary, requirements tree, mapped controls, dialogs
         │   └── components/
         │       ├── authority-table/            presentational: the table, a link and a delete action per row
         │       ├── authority-delete-dialog/    presentational: the delete confirmation
@@ -196,6 +203,8 @@ src/
         │       ├── requirement-tree/           presentational: the requirements tree, its keyboard and filter
         │       ├── requirement-delete-dialog/  presentational: the delete confirmation
         │       ├── requirement-form/           presentational: the create form, its parent choice and validation
+        │       ├── mapped-controls-panel/      presentational: the mapped controls of a requirement
+        │       ├── control-picker/             presentational: the searchable control picker with a rationale
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
         └── control-library/
             ├── control-library.routes.ts       feature routes, lazy-loaded at /control-library ('' and ':groupId')
