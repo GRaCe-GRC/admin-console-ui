@@ -18,7 +18,7 @@
         @for (file of files(); track file.id) {
           <tr>
             <td>
-              <span class="name">{{ file.title }}</span>
+              <a class="name" [routerLink]="['/files', file.id]" [attr.data-testid]="'open-' + shortId(file)">{{ file.title }}</a>
               <span class="name-id">{{ shortId(file) }}</span>
             </td>
             <td>

@@ -18,4 +18,8 @@ export const routes: Routes = [
     path: 'frameworks',
     loadChildren: () => import('./features/authorities/authorities.routes').then((m) => m.frameworksRoutes),
   },
+  {
+    path: 'files',
+    loadChildren: () => import('./features/authorities/authorities.routes').then((m) => m.filesRoutes),
+  },
 ];

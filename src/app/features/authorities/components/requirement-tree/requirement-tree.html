@@ -1,0 +1,51 @@
+<ul class="tree" role="tree" aria-label="Requirements">
+  @for (row of rows(); track row.requirement.id) {
+    <li
+      class="node"
+      role="treeitem"
+      [attr.data-id]="row.requirement.id"
+      [attr.data-testid]="'node-' + row.requirement.provisionRef"
+      [attr.aria-level]="row.level"
+      [attr.aria-posinset]="row.position"
+      [attr.aria-setsize]="row.siblings"
+      [attr.aria-expanded]="row.hasChildren ? row.expanded : null"
+      [attr.aria-selected]="row.requirement.id === selectedId()"
+      [attr.tabindex]="row.requirement.id === focusId() ? 0 : -1"
+      [style.--level]="row.level - 1"
+      (click)="onClick(row, $event)"
+      (keydown)="onKeydown(row, $event)"
+    >
+      @if (row.hasChildren) {
+        <span class="twisty" [class.open]="row.expanded" aria-hidden="true" [attr.data-testid]="'toggle-' + row.requirement.provisionRef">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </span>
+      } @else {
+        <span></span>
+      }
+      <div class="node-body">
+        <div class="node-head">
+          <span class="tag">{{ row.requirement.provisionRef }}</span>
+          @if (row.requirement.heading) {
+            <span class="heading">{{ row.requirement.heading }}</span>
+          }
+        </div>
+        @if (row.requirement.text) {
+          <div class="node-text">{{ row.requirement.text }}</div>
+        }
+      </div>
+      <div class="node-meta">
+        @if (row.requirement.mappedControls.length > 0) {
+          <span class="count-chip" data-testid="mapped-count" [attr.title]="mappedLabel(row.requirement)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+            </svg>
+            {{ row.requirement.mappedControls.length }}
+            <span class="visually-hidden">{{ row.requirement.mappedControls.length === 1 ? 'mapped control' : 'mapped controls' }}</span>
+          </span>
+        }
+      </div>
+    </li>
+  }
+</ul>
