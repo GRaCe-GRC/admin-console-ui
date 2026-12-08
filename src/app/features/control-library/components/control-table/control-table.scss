@@ -138,6 +138,12 @@ tbody tr {
     border-color: var(--danger-bg);
   }
 
+  &.edit:hover {
+    color: var(--link);
+    background: var(--select);
+    border-color: var(--select);
+  }
+
   svg {
     width: 17px;
     height: 17px;

@@ -3,26 +3,32 @@ import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChi
 import { RouterLink } from '@angular/router';
 import { DashboardMappedRequirement } from '../../../../core/dashboard/dashboard';
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
-import { detailOf } from '../../../../core/http/problem-detail';
+import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { ControlForm } from '../../components/control-form/control-form';
 import { MappedRequirementTable } from '../../components/mapped-requirement-table/mapped-requirement-table';
 import { RequirementPick, RequirementPicker } from '../../components/requirement-picker/requirement-picker';
+import { ControlApi } from '../../data-access/control-api';
 import { MappingApi } from '../../data-access/mapping-api';
-import { UNGROUPED, controlEntries } from '../../models/control-tree';
+import { UpdateControlRequest } from '../../models/control';
+import { UNGROUPED, controlEntries, controlRows, groupRows, subtreeIds } from '../../models/control-tree';
 import { requirementOptions } from '../../models/requirement-option';
 
 @Component({
   selector: 'app-control-page',
-  imports: [MappedRequirementTable, RequirementPicker, RouterLink],
+  imports: [ControlForm, MappedRequirementTable, RequirementPicker, RouterLink],
   templateUrl: './control-page.html',
   styleUrl: './control-page.scss',
 })
 export class ControlPage implements OnInit {
   private readonly store = inject(DashboardStore);
   private readonly api = inject(MappingApi);
+  private readonly controlApi = inject(ControlApi);
   private readonly notifications = inject(Notifications);
   private readonly picker = viewChild(RequirementPicker);
   private readonly mapDialog = viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
+  private readonly editForm = viewChild(ControlForm);
+  private readonly editDialog = viewChild<ElementRef<HTMLDialogElement>>('editDialog');
 
   readonly id = input.required<string>();
 
@@ -51,6 +57,17 @@ export class ControlPage implements OnInit {
     return control ? `${control.controlRef} ${control.title}` : '';
   });
 
+  protected readonly groups = computed(() => groupRows(this.store.dashboard()?.controlGroups ?? []));
+  protected readonly ungroupedRows = computed(() => controlRows(this.store.dashboard()?.ungroupedControls ?? []));
+  protected readonly editing = signal<UpdateControlRequest | null>(null);
+  protected readonly excludedIds = computed(() => {
+    const control = this.entry()?.control;
+    return control ? [...subtreeIds(control, (node) => node.enhancements)] : [this.id()];
+  });
+  protected readonly saving = signal(false);
+  protected readonly editError = signal<string | null>(null);
+  protected readonly editFieldErrors = signal<Record<string, string> | null>(null);
+
   protected readonly submitting = signal(false);
   protected readonly mapError = signal<string | null>(null);
   protected readonly removing = signal<string | null>(null);
@@ -58,6 +75,61 @@ export class ControlPage implements OnInit {
 
   ngOnInit(): void {
     this.store.load();
+  }
+
+  protected openEdit(): void {
+    const entry = this.entry();
+    if (!entry) {
+      return;
+    }
+    const { control, group, parent } = entry;
+    this.editing.set({
+      groupId: group?.id ?? null,
+      parentControlId: parent?.id ?? null,
+      controlRef: control.controlRef,
+      title: control.title,
+      statement: control.statement,
+    });
+    this.editError.set(null);
+    this.editFieldErrors.set(null);
+    this.editForm()?.reset();
+    this.editDialog()?.nativeElement.showModal();
+    this.editForm()?.focus();
+  }
+
+  protected closeEdit(): void {
+    this.editDialog()?.nativeElement.close();
+  }
+
+  protected save(request: UpdateControlRequest): void {
+    this.saving.set(true);
+    this.editError.set(null);
+    this.editFieldErrors.set(null);
+    this.controlApi.update(this.id(), request).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.closeEdit();
+        this.notifications.show('Control saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.saving.set(false);
+        const errors = fieldErrorsOf(error);
+        if (errors) {
+          this.editFieldErrors.set(errors);
+          this.editError.set('Check the highlighted fields.');
+        } else if (error.status === 400) {
+          this.editError.set(detailOf(error) ?? 'The control could not be saved. Try again later.');
+        } else if (error.status === 404) {
+          this.editError.set('The control, its group or the control it enhances no longer exists. The page has been refreshed.');
+          this.store.reload();
+        } else if (error.status === 409) {
+          this.editError.set(detailOf(error) ?? 'A control with this reference already exists.');
+        } else {
+          this.editError.set('The control could not be saved. Try again later.');
+        }
+      },
+    });
   }
 
   protected openMap(): void {

@@ -4,13 +4,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { polyfillDialog } from '../../../../../testing/dialog';
-import { Dashboard, DashboardControl, DashboardControlGroup } from '../../../../core/dashboard/dashboard';
+import { Dashboard, DashboardControl, DashboardControlGroup, DashboardMappedRequirement } from '../../../../core/dashboard/dashboard';
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { ControlApi } from '../../data-access/control-api';
 import { ControlGroupApi } from '../../data-access/control-group-api';
-import { CreateControlRequest } from '../../models/control';
-import { CreateControlGroupRequest } from '../../models/control-group';
+import { CreateControlRequest, UpdateControlRequest } from '../../models/control';
+import { CreateControlGroupRequest, UpdateControlGroupRequest } from '../../models/control-group';
 import { ControlLibraryPage } from './control-library-page';
 
 describe('ControlLibraryPage', () => {
@@ -40,12 +40,28 @@ describe('ControlLibraryPage', () => {
   const ia: DashboardControlGroup = { ...ac1, id: 'g-ia', groupRef: 'IA', title: 'Identification and Authentication', controls: [control('c-ia2', 'IA-2', 'Identification')] };
   const loose = control('c-pm1', 'PM-1', 'Program Plan');
 
+  const mapped = (mappingId: string): DashboardMappedRequirement => ({
+    mappingId,
+    requirementId: `r-${mappingId}`,
+    provisionRef: 'Art. 5(1)',
+    heading: null,
+    fileId: 'f-1',
+    fileTitle: 'DORA (EUR-Lex)',
+    frameworkId: 'fw-1',
+    frameworkName: 'DORA',
+    authorityId: 'a-1',
+    authorityName: 'European Banking Authority',
+    rationale: null,
+  });
+
   function dashboardOf(controlGroups: DashboardControlGroup[], ungroupedControls: DashboardControl[] = []): Observable<Dashboard> {
     return of({ authorities: [], controlGroups, ungroupedControls });
   }
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let createGroup: ReturnType<typeof vi.fn<(request: CreateControlGroupRequest) => Observable<string | null>>>;
+  let updateGroup: ReturnType<typeof vi.fn<(id: string, request: UpdateControlGroupRequest) => Observable<void>>>;
+  let updateControl: ReturnType<typeof vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>>;
   let deleteGroup: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let createControl: ReturnType<typeof vi.fn<(request: CreateControlRequest) => Observable<void>>>;
   let deleteControl: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
@@ -106,6 +122,29 @@ describe('ControlLibraryPage', () => {
     await settle();
   }
 
+  function options(dialogId: string, name: string): string[] {
+    return Array.from(dialog(dialogId).querySelectorAll<HTMLOptionElement>(`select[name="${name}"] option`)).map((option) => option.value);
+  }
+
+  function value(dialogId: string, name: string): string {
+    return dialog(dialogId).querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${name}"]`)!.value;
+  }
+
+  function choose(dialogId: string, name: string, choice: string): void {
+    const select = dialog(dialogId).querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+    select.value = choice;
+    select.dispatchEvent(new Event('change'));
+  }
+
+  async function submit(dialogId: string): Promise<void> {
+    dialog(dialogId).querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle();
+  }
+
+  function formError(dialogId: string): string | undefined {
+    return dialog(dialogId).querySelector('[data-testid="create-error"]')?.textContent?.trim();
+  }
+
   function refs(): string[] {
     return Array.from(page.querySelectorAll('tbody .tag')).map((tag) => tag.textContent!.trim());
   }
@@ -115,6 +154,8 @@ describe('ControlLibraryPage', () => {
   beforeEach(() => {
     get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf([ac, ia]));
     createGroup = vi.fn<(request: CreateControlGroupRequest) => Observable<string | null>>(() => of('g-sc'));
+    updateGroup = vi.fn<(id: string, request: UpdateControlGroupRequest) => Observable<void>>(() => of(undefined));
+    updateControl = vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>(() => of(undefined));
     deleteGroup = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     createControl = vi.fn<(request: CreateControlRequest) => Observable<void>>(() => of(undefined));
     deleteControl = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
@@ -124,8 +165,8 @@ describe('ControlLibraryPage', () => {
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
-        { provide: ControlGroupApi, useValue: { create: createGroup, delete: deleteGroup } },
-        { provide: ControlApi, useValue: { create: createControl, delete: deleteControl } },
+        { provide: ControlGroupApi, useValue: { create: createGroup, update: updateGroup, delete: deleteGroup } },
+        { provide: ControlApi, useValue: { create: createControl, update: updateControl, delete: deleteControl } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -409,6 +450,232 @@ describe('ControlLibraryPage', () => {
     });
   });
 
+  describe('editing a group', () => {
+    it('opens the form with the current values and without the group itself and its descendants as parents', async () => {
+      await render();
+
+      await click('edit-group-AC');
+
+      expect(dialog('group-dialog').open).toBe(true);
+      expect(dialog('group-dialog').querySelector('h2')?.textContent?.trim()).toBe('Edit control group');
+      expect(dialog('group-dialog').querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
+      expect(options('group-dialog', 'parentGroupId')).toEqual(['', 'g-ia']);
+      expect(value('group-dialog', 'parentGroupId')).toBe('');
+      expect(value('group-dialog', 'groupRef')).toBe('AC');
+      expect(value('group-dialog', 'title')).toBe('Access Control');
+      expect(document.activeElement).toBe(page.querySelector('#control-group-ref'));
+    });
+
+    it('prefills the parent of a nested group', async () => {
+      await render();
+
+      await click('edit-group-AC.1');
+
+      expect(options('group-dialog', 'parentGroupId')).toEqual(['', 'g-ac', 'g-ia']);
+      expect(value('group-dialog', 'parentGroupId')).toBe('g-ac');
+    });
+
+    it('saves every field, closes the dialog, confirms and reloads', async () => {
+      await render();
+      await click('edit-group-AC.1');
+      choose('group-dialog', 'parentGroupId', 'g-ia');
+      type('group-dialog', 'title', 'Account rules');
+
+      await submit('group-dialog');
+
+      expect(updateGroup).toHaveBeenCalledWith('g-ac1', { parentGroupId: 'g-ia', groupRef: 'AC.1', title: 'Account rules' });
+      expect(createGroup).not.toHaveBeenCalled();
+      expect(dialog('group-dialog').open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Control group saved');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('sends a cleared parent as null', async () => {
+      await render();
+      await click('edit-group-AC.1');
+      choose('group-dialog', 'parentGroupId', '');
+
+      await submit('group-dialog');
+
+      expect(updateGroup).toHaveBeenCalledWith('g-ac1', { parentGroupId: null, groupRef: 'AC.1', title: 'Account policies' });
+    });
+
+    it('shows the server message for a parent loop', async () => {
+      const detail = 'A control group cannot be moved under itself or one of its child groups';
+      updateGroup.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { detail } })));
+      await render();
+      await click('edit-group-AC.1');
+
+      await submit('group-dialog');
+
+      expect(dialog('group-dialog').open).toBe(true);
+      expect(formError('group-dialog')).toBe(detail);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('shows field errors, duplicates and other failures in the form', async () => {
+      await render();
+      await click('edit-group-AC.1');
+
+      updateGroup.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { groupRef: 'must not be blank' } } })));
+      await submit('group-dialog');
+      expect(text('groupRef-error')).toBe('must not be blank');
+      expect(formError('group-dialog')).toBe('Check the highlighted fields.');
+      type('group-dialog', 'groupRef', 'AC.1');
+
+      updateGroup.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: {} })));
+      await submit('group-dialog');
+      expect(formError('group-dialog')).toBe('A control group with this reference already exists.');
+
+      updateGroup.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: {} })));
+      await submit('group-dialog');
+      expect(formError('group-dialog')).toBe('The control group could not be saved. Try again later.');
+
+      updateGroup.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await submit('group-dialog');
+      expect(formError('group-dialog')).toBe('The control group could not be saved. Try again later.');
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it('explains when the group no longer exists and reloads', async () => {
+      updateGroup.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await click('edit-group-AC.1');
+
+      await submit('group-dialog');
+
+      expect(formError('group-dialog')).toBe('The control group or its parent no longer exists. The library has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('opens an empty create form after an edit', async () => {
+      await render();
+      await click('edit-group-AC');
+      await click('add-group');
+
+      expect(dialog('group-dialog').querySelector('h2')?.textContent?.trim()).toBe('New control group');
+      expect(value('group-dialog', 'groupRef')).toBe('');
+      expect(options('group-dialog', 'parentGroupId')).toEqual(['', 'g-ac', 'g-ac1', 'g-ia']);
+    });
+  });
+
+  describe('editing a control', () => {
+    it('opens the form with the current values and without the control itself as a parent', async () => {
+      await render();
+
+      await click('edit-control-AC-6(1)');
+
+      expect(dialog('control-dialog').open).toBe(true);
+      expect(dialog('control-dialog').querySelector('h2')?.textContent?.trim()).toBe('Edit control');
+      expect(dialog('control-dialog').querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
+      expect(options('control-dialog', 'groupId')).toEqual(['', 'g-ac', 'g-ac1', 'g-ia']);
+      expect(value('control-dialog', 'groupId')).toBe('g-ac');
+      expect(options('control-dialog', 'parentControlId')).toEqual(['', 'c-ac2', 'c-ac6']);
+      expect(value('control-dialog', 'parentControlId')).toBe('c-ac6');
+      expect(value('control-dialog', 'controlRef')).toBe('AC-6(1)');
+      expect(value('control-dialog', 'statement')).toBe('Authorize Access to Security Functions statement');
+    });
+
+    it('does not offer the enhancements of the control as its parent', async () => {
+      await render();
+
+      await click('edit-control-AC-6');
+
+      expect(options('control-dialog', 'parentControlId')).toEqual(['', 'c-ac2']);
+      expect(value('control-dialog', 'parentControlId')).toBe('');
+    });
+
+    it('moves the control to another group, clearing the parent that is not in it', async () => {
+      await render();
+      await click('edit-control-AC-6(1)');
+
+      choose('control-dialog', 'groupId', 'g-ia');
+      await settle();
+      expect(options('control-dialog', 'parentControlId')).toEqual(['', 'c-ia2']);
+      expect(value('control-dialog', 'parentControlId')).toBe('');
+      type('control-dialog', 'statement', '');
+      await submit('control-dialog');
+
+      expect(updateControl).toHaveBeenCalledWith('c-ac61', {
+        groupId: 'g-ia',
+        parentControlId: null,
+        controlRef: 'AC-6(1)',
+        title: 'Authorize Access to Security Functions',
+        statement: null,
+      });
+      expect(createControl).not.toHaveBeenCalled();
+      expect(dialog('control-dialog').open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Control saved');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes a control out of its group', async () => {
+      get.mockReturnValue(dashboardOf([ac, ia], [loose]));
+      await render();
+      await click('edit-control-AC-2');
+
+      choose('control-dialog', 'groupId', '');
+      await settle();
+      expect(options('control-dialog', 'parentControlId')).toEqual(['', 'c-pm1']);
+      await submit('control-dialog');
+
+      expect(updateControl).toHaveBeenCalledWith('c-ac2', expect.objectContaining({ groupId: null, parentControlId: null }));
+    });
+
+    it('offers the ungrouped controls when editing an ungrouped control', async () => {
+      get.mockReturnValue(dashboardOf([ia], [loose, control('c-pm2', 'PM-2', 'Senior Officer')]));
+      await render('ungrouped');
+
+      await click('edit-control-PM-2');
+
+      expect(value('control-dialog', 'groupId')).toBe('');
+      expect(options('control-dialog', 'parentControlId')).toEqual(['', 'c-pm1']);
+    });
+
+    it('shows the server message for a parent loop', async () => {
+      const detail = 'A control cannot enhance itself or one of its enhancements';
+      updateControl.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { detail } })));
+      await render();
+      await click('edit-control-AC-2');
+
+      await submit('control-dialog');
+
+      expect(dialog('control-dialog').open).toBe(true);
+      expect(formError('control-dialog')).toBe(detail);
+    });
+
+    it('explains duplicates, missing controls and other failures', async () => {
+      await render();
+      await click('edit-control-AC-2');
+
+      updateControl.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: {} })));
+      await submit('control-dialog');
+      expect(formError('control-dialog')).toBe('A control with this reference already exists.');
+
+      updateControl.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await submit('control-dialog');
+      expect(formError('control-dialog')).toBe('The control could not be saved. Try again later.');
+      expect(get).toHaveBeenCalledTimes(1);
+
+      updateControl.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await submit('control-dialog');
+      expect(formError('control-dialog')).toBe('The control, its group or the control it enhances no longer exists. The library has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('opens the create form for the selected group after an edit', async () => {
+      await render();
+      await click('edit-control-AC-6(1)');
+      await click('add-control');
+
+      expect(text('control-form-sub')).toBe('In AC · Access Control.');
+      expect(dialog('control-dialog').querySelector('select[name="groupId"]')).toBeNull();
+      expect(value('control-dialog', 'controlRef')).toBe('');
+      expect(options('control-dialog', 'parentControlId')).toEqual(['', 'c-ac2', 'c-ac6', 'c-ac61']);
+    });
+  });
+
   describe('deleting', () => {
     it('explains that a group with child groups and controls cannot be deleted yet', async () => {
       await render();
@@ -463,6 +730,26 @@ describe('ControlLibraryPage', () => {
       expect(text('library-delete-blocked')).toBe('It has 1 enhancement. Delete it first, then delete this control.');
     });
 
+    it('explains that a control with mapped requirements cannot be deleted yet', async () => {
+      get.mockReturnValue(dashboardOf([{ ...ac, controls: [{ ...ac2, mappedRequirements: [mapped('m-1'), mapped('m-2')] }] }, ia]));
+      await render();
+
+      await click('delete-control-AC-2');
+
+      expect(text('library-delete-blocked')).toBe('It has 2 mapped requirements. Remove them first, then delete this control.');
+      expect(page.querySelector('[data-testid="confirm-library-delete"]')).toBeNull();
+      expect(text('cancel-library-delete')).toBe('Close');
+    });
+
+    it('explains a control with an enhancement and a mapped requirement', async () => {
+      get.mockReturnValue(dashboardOf([{ ...ac, controls: [{ ...ac6, mappedRequirements: [mapped('m-1')] }] }, ia]));
+      await render();
+
+      await click('delete-control-AC-6');
+
+      expect(text('library-delete-blocked')).toBe('It has 1 enhancement and 1 mapped requirement. Remove them first, then delete this control.');
+    });
+
     it('deletes a control, confirms and reloads', async () => {
       await render();
 
@@ -497,7 +784,7 @@ describe('ControlLibraryPage', () => {
 
       await click('delete-control-AC-2');
       await click('confirm-library-delete');
-      expect(text('library-delete-error')).toBe('This control has enhancements. Delete them first.');
+      expect(text('library-delete-error')).toBe('This control has enhancements or mapped requirements. Remove them first.');
       await click('cancel-library-delete');
 
       await click('delete-group-AC.1');

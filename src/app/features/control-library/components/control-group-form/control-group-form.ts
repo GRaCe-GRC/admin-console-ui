@@ -1,6 +1,6 @@
-import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, input, output, untracked, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CreateControlGroupRequest } from '../../models/control-group';
+import { CreateControlGroupRequest, UpdateControlGroupRequest } from '../../models/control-group';
 import { GroupRow } from '../../models/control-tree';
 
 type GroupField = 'parentGroupId' | 'groupRef' | 'title';
@@ -19,10 +19,12 @@ const REQUIRED: Record<GroupField, string> = {
 })
 export class ControlGroupForm {
   readonly groups = input<GroupRow[]>([]);
+  readonly current = input<UpdateControlGroupRequest | null>(null);
   readonly submitting = input(false);
   readonly serverErrors = input<Record<string, string> | null>(null);
   readonly formError = input<string | null>(null);
   readonly create = output<CreateControlGroupRequest>();
+  readonly save = output<UpdateControlGroupRequest>();
   readonly cancelled = output<void>();
 
   private readonly refInput = viewChild.required<ElementRef<HTMLInputElement>>('refInput');
@@ -35,6 +37,10 @@ export class ControlGroupForm {
 
   constructor() {
     effect(() => {
+      this.current();
+      untracked(() => this.reset());
+    });
+    effect(() => {
       for (const [field, message] of Object.entries(this.serverErrors() ?? {})) {
         const control = this.form.get(field);
         control?.setErrors({ server: message });
@@ -44,7 +50,10 @@ export class ControlGroupForm {
   }
 
   reset(): void {
-    this.form.reset();
+    const current = this.current();
+    this.form.reset(
+      current ? { parentGroupId: current.parentGroupId ?? '', groupRef: current.groupRef, title: current.title } : undefined,
+    );
   }
 
   focus(): void {
@@ -61,7 +70,12 @@ export class ControlGroupForm {
       return;
     }
     const { parentGroupId, groupRef, title } = this.form.getRawValue();
-    this.create.emit({ parentGroupId: parentGroupId || null, groupRef: groupRef.trim(), title: title.trim() });
+    const request = { parentGroupId: parentGroupId || null, groupRef: groupRef.trim(), title: title.trim() };
+    if (this.current()) {
+      this.save.emit(request);
+    } else {
+      this.create.emit(request);
+    }
   }
 
   protected fieldError(field: GroupField): string | null {

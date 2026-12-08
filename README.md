@@ -151,8 +151,19 @@ authorities):
   are shown next to the fields and a duplicate reference (`409`) shows the server's message
 - Delete on a group or a control (`DELETE /api/dashboard/control-groups/{id}`,
   `DELETE /api/dashboard/controls/{id}`) asks to confirm. A group with child groups or controls, or a
-  control with enhancements, cannot be deleted: the dialog says so instead of offering Delete, and a
-  `409` from the server shows its message
+  control with enhancements or mapped requirements, cannot be deleted: the dialog says so ("It has 2
+  mapped requirements. Remove them first, then delete this control.") instead of offering Delete,
+  and a `409` from the server shows its message
+- Edit (pencil) on a group or a control opens its form with the current values, titled "Edit …"
+  with **Save** → `PUT /api/dashboard/control-groups/{id}` (parent group, reference, title) or
+  `PUT /api/dashboard/controls/{id}` (group, parent control, reference, title, statement). A `PUT`
+  replaces every field, so a cleared parent, group or statement is sent as `null`. The parent group
+  choice leaves out the group itself and its child groups at any depth; the control's group can be
+  changed (or removed), its parent is one of the controls of the chosen group except the control
+  itself and its enhancements, and changing the group clears a parent that is not in it. A parent
+  loop rejected by the server (`400`), field errors, a duplicate reference (`409`) and a missing
+  group or control (`404`, the library is reloaded) are shown in the form. Toasts "Control group
+  saved" and "Control saved"
 
 Each control's title links to its page.
 
@@ -169,6 +180,8 @@ Each control's title links to its page.
   by provision, heading or framework name, with an optional rationale. Requirements already mapped
   to the control are disabled. Picking one sends `POST /api/dashboard/mappings`; a `409` from the
   server shows its message
+- The edit button next to the title opens the same control form as the library (group, parent
+  control, reference, title, statement) → `PUT /api/dashboard/controls/{id}`
 - An unknown id shows "Control not found" with a link back to the control library
 
 The data comes from one call, `GET /api/dashboard`, which returns the whole tree (authorities,
@@ -232,17 +245,18 @@ src/
             │                                   and at /controls (':id')
             ├── models/                         control-tree (groups and controls in tree order, with their depth),
             │                                   requirement-option (the provisions to map to),
-            │                                   CreateControlGroupRequest, CreateControlRequest, CreateMappingRequest
-            ├── data-access/control-group-api.ts  POST and DELETE /api/dashboard/control-groups
-            ├── data-access/control-api.ts      POST and DELETE /api/dashboard/controls
+            │                                   subtreeIds (a group or control and everything under it),
+            │                                   Create/UpdateControlGroupRequest, Create/UpdateControlRequest, CreateMappingRequest
+            ├── data-access/control-group-api.ts  POST, PUT and DELETE /api/dashboard/control-groups
+            ├── data-access/control-api.ts      POST, PUT and DELETE /api/dashboard/controls
             ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
             ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls, dialogs
             ├── pages/control-page/             page: breadcrumb, summary, mapped requirements, the map picker
             └── components/
-                ├── control-group-tree/         presentational: the groups, a link and a delete action per group
-                ├── control-table/              presentational: the controls and their enhancements, a delete action
-                ├── control-group-form/         presentational: the group create form and its validation
-                ├── control-form/               presentational: the control create form and its validation
+                ├── control-group-tree/         presentational: the groups, a link, edit and delete actions per group
+                ├── control-table/              presentational: the controls and their enhancements, edit and delete actions
+                ├── control-group-form/         presentational: the group create and edit form and its validation
+                ├── control-form/               presentational: the control create and edit form, its group and parent choices
                 ├── library-delete-dialog/      presentational: the delete confirmation for groups and controls
                 ├── mapped-requirement-table/   presentational: a control's mapped requirements, a remove action
                 └── requirement-picker/         presentational: the searchable requirement list and rationale

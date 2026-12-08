@@ -12,11 +12,22 @@ import { ControlTable } from '../../components/control-table/control-table';
 import { LibraryDeleteDialog } from '../../components/library-delete-dialog/library-delete-dialog';
 import { ControlApi } from '../../data-access/control-api';
 import { ControlGroupApi } from '../../data-access/control-group-api';
-import { CreateControlRequest } from '../../models/control';
-import { CreateControlGroupRequest } from '../../models/control-group';
-import { UNGROUPED, controlRows, groupRows } from '../../models/control-tree';
+import { CreateControlRequest, UpdateControlRequest } from '../../models/control';
+import { CreateControlGroupRequest, UpdateControlGroupRequest } from '../../models/control-group';
+import { UNGROUPED, controlEntries, controlRows, groupRows, subtreeIds } from '../../models/control-tree';
 
 type LibraryView = 'group' | 'ungrouped' | 'missing' | 'none';
+
+interface Editing<T> {
+  id: string;
+  values: T;
+}
+
+interface FormMessages {
+  notFound: string;
+  conflict: string;
+  other: string;
+}
 
 type PendingDelete = { kind: 'group'; group: DashboardControlGroup } | { kind: 'control'; control: DashboardControl };
 
@@ -105,6 +116,26 @@ export class ControlLibraryPage implements OnInit {
   protected readonly controlCount = computed(() => plural(this.rows().length, 'control', 'controls'));
   protected readonly emptyText = computed(() => EMPTY_TEXTS[this.view()]);
 
+  protected readonly editingGroup = signal<Editing<UpdateControlGroupRequest> | null>(null);
+  protected readonly editingControl = signal<Editing<UpdateControlRequest> | null>(null);
+  protected readonly groupParents = computed(() => {
+    const editing = this.editingGroup();
+    if (!editing) {
+      return this.groups();
+    }
+    const group = this.groups().find((row) => row.group.id === editing.id)?.group;
+    const excluded = group ? subtreeIds(group, (node) => node.children) : new Set([editing.id]);
+    return this.groups().filter((row) => !excluded.has(row.group.id));
+  });
+  protected readonly controlExcludedIds = computed(() => {
+    const editing = this.editingControl();
+    if (!editing) {
+      return [];
+    }
+    const control = this.allControls().find((candidate) => candidate.id === editing.id);
+    return control ? [...subtreeIds(control, (node) => node.enhancements)] : [editing.id];
+  });
+
   protected readonly submitting = signal(false);
   protected readonly groupError = signal<string | null>(null);
   protected readonly groupFieldErrors = signal<Record<string, string> | null>(null);
@@ -143,25 +174,42 @@ export class ControlLibraryPage implements OnInit {
             [target.group.children.length, 'child group', 'child groups'] as const,
             [controlRows(target.group.controls).length, 'control', 'controls'] as const,
           ]
-        : [[target.control.enhancements.length, 'enhancement', 'enhancements'] as const];
+        : [
+            [target.control.enhancements.length, 'enhancement', 'enhancements'] as const,
+            [target.control.mappedRequirements.length, 'mapped requirement', 'mapped requirements'] as const,
+          ];
     const present = parts.filter(([count]) => count > 0);
     if (present.length === 0) {
       return null;
     }
     const total = present.reduce((sum, [count]) => sum + count, 0);
     const what = present.map(([count, one, many]) => plural(count, one, many)).join(' and ');
-    return `It has ${what}. Delete ${total === 1 ? 'it' : 'them'} first, then delete this ${target.kind}.`;
+    const verb = target.kind === 'control' && target.control.mappedRequirements.length > 0 ? 'Remove' : 'Delete';
+    return `It has ${what}. ${verb} ${total === 1 ? 'it' : 'them'} first, then delete this ${target.kind}.`;
   });
 
-  private readonly allControls = computed(() =>
-    [...this.groups().flatMap((row) => controlRows(row.group.controls)), ...this.ungroupedRows()].map((row) => row.control),
-  );
+  private readonly entries = computed(() => {
+    const dashboard = this.store.dashboard();
+    return dashboard ? controlEntries(dashboard.controlGroups, dashboard.ungroupedControls) : [];
+  });
+  private readonly allControls = computed(() => this.entries().map((entry) => entry.control));
 
   ngOnInit(): void {
     this.store.load();
   }
 
   protected openGroupCreate(): void {
+    this.editingGroup.set(null);
+    this.openGroupDialog();
+  }
+
+  protected openGroupEdit(group: DashboardControlGroup): void {
+    const parent = this.groups().find((row) => row.group.id === group.id)?.parent ?? null;
+    this.editingGroup.set({ id: group.id, values: { parentGroupId: parent?.id ?? null, groupRef: group.groupRef, title: group.title } });
+    this.openGroupDialog();
+  }
+
+  private openGroupDialog(): void {
     this.groupError.set(null);
     this.groupFieldErrors.set(null);
     this.groupForm()?.reset();
@@ -190,7 +238,7 @@ export class ControlLibraryPage implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.submitting.set(false);
-        this.showCreateError(error, this.groupFieldErrors, this.groupError, {
+        this.showFormError(error, this.groupFieldErrors, this.groupError, {
           notFound: 'The parent group no longer exists.',
           conflict: 'A control group with this reference already exists.',
           other: 'The control group could not be created. Try again later.',
@@ -199,7 +247,53 @@ export class ControlLibraryPage implements OnInit {
     });
   }
 
+  protected saveGroup(request: UpdateControlGroupRequest): void {
+    const editing = this.editingGroup();
+    if (!editing) {
+      return;
+    }
+    this.submitting.set(true);
+    this.groupError.set(null);
+    this.groupFieldErrors.set(null);
+    this.groupApi.update(editing.id, request).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.closeGroupCreate();
+        this.notifications.show('Control group saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        this.showFormError(error, this.groupFieldErrors, this.groupError, {
+          notFound: 'The control group or its parent no longer exists. The library has been refreshed.',
+          conflict: 'A control group with this reference already exists.',
+          other: 'The control group could not be saved. Try again later.',
+        });
+      },
+    });
+  }
+
   protected openControlCreate(): void {
+    this.editingControl.set(null);
+    this.openControlDialog();
+  }
+
+  protected openControlEdit(control: DashboardControl): void {
+    const entry = this.entries().find((candidate) => candidate.control.id === control.id);
+    this.editingControl.set({
+      id: control.id,
+      values: {
+        groupId: entry?.group?.id ?? null,
+        parentControlId: entry?.parent?.id ?? null,
+        controlRef: control.controlRef,
+        title: control.title,
+        statement: control.statement,
+      },
+    });
+    this.openControlDialog();
+  }
+
+  private openControlDialog(): void {
     this.controlError.set(null);
     this.controlFieldErrors.set(null);
     this.controlForm()?.reset();
@@ -225,10 +319,36 @@ export class ControlLibraryPage implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.submitting.set(false);
-        this.showCreateError(error, this.controlFieldErrors, this.controlError, {
+        this.showFormError(error, this.controlFieldErrors, this.controlError, {
           notFound: 'The group or the control it enhances no longer exists.',
           conflict: 'A control with this reference already exists.',
           other: 'The control could not be created. Try again later.',
+        });
+      },
+    });
+  }
+
+  protected saveControl(request: UpdateControlRequest): void {
+    const editing = this.editingControl();
+    if (!editing) {
+      return;
+    }
+    this.submitting.set(true);
+    this.controlError.set(null);
+    this.controlFieldErrors.set(null);
+    this.controlApi.update(editing.id, request).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.closeControlCreate();
+        this.notifications.show('Control saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        this.showFormError(error, this.controlFieldErrors, this.controlError, {
+          notFound: 'The control, its group or the control it enhances no longer exists. The library has been refreshed.',
+          conflict: 'A control with this reference already exists.',
+          other: 'The control could not be saved. Try again later.',
         });
       },
     });
@@ -273,7 +393,9 @@ export class ControlLibraryPage implements OnInit {
           this.deleteError.set(`This ${label} no longer exists. The library has been refreshed.`);
           this.store.reload();
         } else if (error.status === 409) {
-          const fallback = isGroup ? 'This control group has child groups or controls. Delete them first.' : 'This control has enhancements. Delete them first.';
+          const fallback = isGroup
+            ? 'This control group has child groups or controls. Delete them first.'
+            : 'This control has enhancements or mapped requirements. Remove them first.';
           this.deleteError.set(detailOf(error) ?? fallback);
           this.store.reload();
         } else {
@@ -289,16 +411,18 @@ export class ControlLibraryPage implements OnInit {
     this.deleteDialog()?.nativeElement.showModal();
   }
 
-  private showCreateError(
+  private showFormError(
     error: HttpErrorResponse,
     fieldErrors: WritableSignal<Record<string, string> | null>,
     formError: WritableSignal<string | null>,
-    messages: { notFound: string; conflict: string; other: string },
+    messages: FormMessages,
   ): void {
     const errors = fieldErrorsOf(error);
     if (errors) {
       fieldErrors.set(errors);
       formError.set('Check the highlighted fields.');
+    } else if (error.status === 400) {
+      formError.set(detailOf(error) ?? messages.other);
     } else if (error.status === 404) {
       formError.set(messages.notFound);
       this.store.reload();

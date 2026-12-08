@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DashboardControl } from '../../../../core/dashboard/dashboard';
-import { CreateControlRequest } from '../../models/control';
-import { controlRows } from '../../models/control-tree';
+import { DashboardControl, DashboardControlGroup } from '../../../../core/dashboard/dashboard';
+import { CreateControlRequest, UpdateControlRequest } from '../../models/control';
+import { controlRows, groupRows } from '../../models/control-tree';
 import { ControlForm } from './control-form';
 
 describe('ControlForm', () => {
@@ -157,5 +157,98 @@ describe('ControlForm', () => {
     expect(ref.value).toBe('');
     expect(element.querySelector<HTMLSelectElement>('select')!.value).toBe('');
     expect(document.activeElement).toBe(ref);
+  });
+
+  describe('in edit mode', () => {
+    const ac2: DashboardControl = { ...ac61, id: 'c-ac2', controlRef: 'AC-2', title: 'Account Management' };
+    const ia2: DashboardControl = { ...ac61, id: 'c-ia2', controlRef: 'IA-2', title: 'Identification' };
+    const pm1: DashboardControl = { ...ac61, id: 'c-pm1', controlRef: 'PM-1', title: 'Program Plan' };
+    const group = (id: string, groupRef: string, controls: DashboardControl[]): DashboardControlGroup => ({
+      id,
+      groupRef,
+      title: groupRef,
+      createdAt: '2026-11-01T09:00:00Z',
+      createdBy: 'admin-console',
+      controls,
+      children: [],
+    });
+    let saved: UpdateControlRequest[];
+
+    function values(name: string): string[] {
+      return Array.from(element.querySelectorAll<HTMLOptionElement>(`select[name="${name}"] option`)).map((option) => option.value);
+    }
+
+    function selected(name: string): string {
+      return element.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!.value;
+    }
+
+    function pickGroup(value: string): void {
+      const select = element.querySelector<HTMLSelectElement>('select[name="groupId"]')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      saved = [];
+      fixture.componentInstance.save.subscribe((request) => saved.push(request));
+      fixture.componentRef.setInput('groups', groupRows([group('g-ac', 'AC', [ac2, ac6]), group('g-ia', 'IA', [ia2])]));
+      fixture.componentRef.setInput('ungrouped', controlRows([pm1]));
+      fixture.componentRef.setInput('excludedIds', ['c-ac61']);
+      fixture.componentRef.setInput('current', {
+        groupId: 'g-ac',
+        parentControlId: 'c-ac6',
+        controlRef: 'AC-6(1)',
+        title: 'Authorize Access to Security Functions',
+        statement: 'Authorize access.',
+      });
+      fixture.detectChanges();
+    });
+
+    it('shows the current values with a group choice, an edit title and Save', () => {
+      expect(element.querySelector('h2')?.textContent?.trim()).toBe('Edit control');
+      expect(element.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Save');
+      expect(values('groupId')).toEqual(['', 'g-ac', 'g-ia']);
+      expect(selected('groupId')).toBe('g-ac');
+      expect(selected('parentControlId')).toBe('c-ac6');
+      expect(element.querySelector<HTMLTextAreaElement>('#control-statement')!.value).toBe('Authorize access.');
+    });
+
+    it('offers the controls of the chosen group without the excluded ones as parents', () => {
+      expect(values('parentControlId')).toEqual(['', 'c-ac2', 'c-ac6']);
+
+      pickGroup('');
+      expect(values('parentControlId')).toEqual(['', 'c-pm1']);
+    });
+
+    it('clears a parent that is not in the new group and keeps one that is', () => {
+      pickGroup('g-ia');
+      expect(values('parentControlId')).toEqual(['', 'c-ia2']);
+      expect(selected('parentControlId')).toBe('');
+
+      choose('c-ia2');
+      pickGroup('g-ia');
+      expect(selected('parentControlId')).toBe('c-ia2');
+    });
+
+    it('hides the parent choice when the chosen group has no other control', () => {
+      fixture.componentRef.setInput('groups', groupRows([group('g-ac', 'AC', [ac6]), group('g-sc', 'SC', [])]));
+      fixture.componentRef.setInput('excludedIds', ['c-ac6', 'c-ac61']);
+      fixture.detectChanges();
+      pickGroup('g-sc');
+
+      expect(element.querySelector('select[name="parentControlId"]')).toBeNull();
+    });
+
+    it('emits save with every field, cleared optional ones as null', () => {
+      pickGroup('');
+      type('statement', ' ');
+      submit();
+
+      expect(saved).toEqual([
+        { groupId: null, parentControlId: null, controlRef: 'AC-6(1)', title: 'Authorize Access to Security Functions', statement: null },
+      ]);
+      expect(created).toEqual([]);
+    });
   });
 });

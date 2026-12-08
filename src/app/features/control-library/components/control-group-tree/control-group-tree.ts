@@ -13,6 +13,7 @@ export class ControlGroupTree {
   readonly groups = input.required<GroupRow[]>();
   readonly selectedId = input<string | null>(null);
   readonly ungroupedCount = input(0);
+  readonly edit = output<DashboardControlGroup>();
   readonly remove = output<DashboardControlGroup>();
 
   protected readonly ungrouped = UNGROUPED;

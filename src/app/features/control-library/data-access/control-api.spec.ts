@@ -48,6 +48,27 @@ describe('ControlApi', () => {
     expect(status).toBe(409);
   });
 
+  it('puts every field of the edit and completes on 204', () => {
+    let completed = false;
+    api.update(id, request).subscribe({ complete: () => (completed = true) });
+
+    const call = http.expectOne(`/api/dashboard/controls/${id}`);
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.body).toEqual(request);
+    call.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+
+  it('passes a parent loop to the caller', () => {
+    let status: number | undefined;
+    api.update(id, request).subscribe({ error: (error) => (status = error.status) });
+
+    http.expectOne(`/api/dashboard/controls/${id}`).flush({ status: 400 }, { status: 400, statusText: 'Bad Request' });
+
+    expect(status).toBe(400);
+  });
+
   it('deletes the control and completes on 204', () => {
     let completed = false;
     api.delete(id).subscribe({ complete: () => (completed = true) });

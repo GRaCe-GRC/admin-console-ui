@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { CreateControlGroupRequest } from '../models/control-group';
+import { CreateControlGroupRequest, UpdateControlGroupRequest } from '../models/control-group';
 
 @Injectable({ providedIn: 'root' })
 export class ControlGroupApi {
@@ -12,6 +12,10 @@ export class ControlGroupApi {
     return this.http
       .post(this.url, request, { observe: 'response' })
       .pipe(map((response) => response.headers.get('Location')?.split('/').pop() || null));
+  }
+
+  update(id: string, request: UpdateControlGroupRequest): Observable<void> {
+    return this.http.put(`${this.url}/${encodeURIComponent(id)}`, request, { observe: 'response' }).pipe(map(() => undefined));
   }
 
   delete(id: string): Observable<void> {

@@ -2,8 +2,13 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <div class="head">
     <div>
-      <h2 id="control-group-create-title">New control group</h2>
-      <p>Groups organise the control library, like families in a catalog.</p>
+      @if (current()) {
+        <h2 id="control-group-create-title">Edit control group</h2>
+        <p>Move the group under another parent or change its reference and title.</p>
+      } @else {
+        <h2 id="control-group-create-title">New control group</h2>
+        <p>Groups organise the control library, like families in a catalog.</p>
+      }
     </div>
     <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -68,6 +73,6 @@
 
   <div class="foot">
     <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
-    <button class="btn primary" type="submit" [disabled]="submitting()">Create control group</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()">{{ current() ? 'Save' : 'Create control group' }}</button>
   </div>
 </form>

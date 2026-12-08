@@ -97,4 +97,16 @@ describe('ControlTable', () => {
     expect(element.querySelector('[data-testid="controls-empty"]')?.textContent?.trim()).toBe('There are no controls yet.');
     expect(element.querySelector('table')).toBeNull();
   });
+
+  it('emits the control to edit from its edit button', () => {
+    render([ac6]);
+    const edited: DashboardControl[] = [];
+    fixture.componentInstance.edit.subscribe((control) => edited.push(control));
+
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="edit-control-AC-6(1)"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Edit AC-6(1)');
+    button.click();
+
+    expect(edited).toEqual([ac61]);
+  });
 });

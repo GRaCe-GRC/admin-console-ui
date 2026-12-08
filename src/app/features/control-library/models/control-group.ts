@@ -3,3 +3,5 @@ export interface CreateControlGroupRequest {
   groupRef: string;
   title: string;
 }
+
+export type UpdateControlGroupRequest = CreateControlGroupRequest;
