@@ -8,13 +8,15 @@ import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { ControlPick, ControlPicker } from '../../components/control-picker/control-picker';
 import { CoverageBar } from '../../components/coverage-bar/coverage-bar';
+import { FileForm } from '../../components/file-form/file-form';
 import { MappedControlsPanel } from '../../components/mapped-controls-panel/mapped-controls-panel';
 import { RequirementDeleteDialog } from '../../components/requirement-delete-dialog/requirement-delete-dialog';
 import { RequirementForm } from '../../components/requirement-form/requirement-form';
 import { RequirementTree } from '../../components/requirement-tree/requirement-tree';
+import { FileApi } from '../../data-access/file-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
-import { requirementCount } from '../../models/file';
+import { UpdateFileRequest, requirementCount } from '../../models/file';
 import { allControls } from '../../models/mapping';
 import { CreateRequirementRequest, requirementOptions } from '../../models/requirement';
 
@@ -24,6 +26,7 @@ import { CreateRequirementRequest, requirementOptions } from '../../models/requi
     ControlPicker,
     CoverageBar,
     DatePipe,
+    FileForm,
     MappedControlsPanel,
     RequirementDeleteDialog,
     RequirementForm,
@@ -36,6 +39,7 @@ import { CreateRequirementRequest, requirementOptions } from '../../models/requi
 export class FilePage implements OnInit {
   private readonly api = inject(RequirementApi);
   private readonly mappingApi = inject(MappingApi);
+  private readonly fileApi = inject(FileApi);
   private readonly store = inject(DashboardStore);
   private readonly notifications = inject(Notifications);
   private readonly tree = viewChild(RequirementTree);
@@ -44,6 +48,8 @@ export class FilePage implements OnInit {
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
   private readonly mapDialog = viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
   private readonly picker = viewChild(ControlPicker);
+  private readonly fileForm = viewChild(FileForm);
+  private readonly fileDialog = viewChild<ElementRef<HTMLDialogElement>>('fileDialog');
 
   readonly id = input.required<string>();
 
@@ -85,6 +91,11 @@ export class FilePage implements OnInit {
   protected readonly mappedIds = computed(() => this.selected()?.mappedControls.map((mapping) => mapping.controlId) ?? []);
   protected readonly allMapped = computed(() => this.requirements().every((requirement) => this.isCovered(requirement)));
 
+  protected readonly editingFile = signal<UpdateFileRequest | null>(null);
+  protected readonly fileSubmitting = signal(false);
+  protected readonly fileError = signal<string | null>(null);
+  protected readonly fileServerErrors = signal<Record<string, string> | null>(null);
+
   protected readonly submitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string> | null>(null);
@@ -102,6 +113,57 @@ export class FilePage implements OnInit {
 
   ngOnInit(): void {
     this.store.load();
+  }
+
+  protected openFileEdit(): void {
+    const file = this.file();
+    if (!file) {
+      return;
+    }
+    this.editingFile.set({
+      title: file.title,
+      sourceUrl: file.sourceUrl,
+      versionLabel: file.versionLabel,
+      publicationDate: file.publicationDate,
+    });
+    this.fileError.set(null);
+    this.fileServerErrors.set(null);
+    this.fileForm()?.reset();
+    this.fileDialog()?.nativeElement.showModal();
+    this.fileForm()?.focus();
+  }
+
+  protected closeFileEdit(): void {
+    this.fileDialog()?.nativeElement.close();
+  }
+
+  protected saveFile(request: UpdateFileRequest): void {
+    this.fileSubmitting.set(true);
+    this.fileError.set(null);
+    this.fileServerErrors.set(null);
+    this.fileApi.update(this.id(), request).subscribe({
+      next: () => {
+        this.fileSubmitting.set(false);
+        this.closeFileEdit();
+        this.notifications.show('File saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.fileSubmitting.set(false);
+        const fieldErrors = fieldErrorsOf(error);
+        if (fieldErrors) {
+          this.fileServerErrors.set(fieldErrors);
+          this.fileError.set('Check the highlighted fields.');
+        } else if (error.status === 404) {
+          this.fileError.set('This file no longer exists. The page has been refreshed.');
+          this.store.reload();
+        } else if (error.status === 409) {
+          this.fileError.set(detailOf(error) ?? 'The file could not be saved.');
+        } else {
+          this.fileError.set('The file could not be saved. Try again later.');
+        }
+      },
+    });
   }
 
   protected toggleUnmapped(): void {

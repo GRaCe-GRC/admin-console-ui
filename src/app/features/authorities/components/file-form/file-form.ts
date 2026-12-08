@@ -1,6 +1,6 @@
-import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, input, output, untracked, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CreateFileRequest } from '../../models/file';
+import { CreateFileRequest, UpdateFileRequest } from '../../models/file';
 
 type FileField = 'title' | 'versionLabel' | 'publicationDate' | 'sourceUrl';
 
@@ -12,12 +12,15 @@ type FileField = 'title' | 'versionLabel' | 'publicationDate' | 'sourceUrl';
 })
 export class FileForm {
   readonly frameworkName = input('');
+  readonly current = input<UpdateFileRequest | null>(null);
   readonly submitting = input(false);
   readonly serverErrors = input<Record<string, string> | null>(null);
   readonly formError = input<string | null>(null);
   readonly create = output<Omit<CreateFileRequest, 'frameworkId'>>();
+  readonly save = output<UpdateFileRequest>();
   readonly cancelled = output<void>();
 
+  protected readonly editing = computed(() => this.current() !== null);
   private readonly titleInput = viewChild.required<ElementRef<HTMLInputElement>>('titleInput');
 
   protected readonly form = new FormGroup({
@@ -29,6 +32,10 @@ export class FileForm {
 
   constructor() {
     effect(() => {
+      const current = this.current();
+      untracked(() => this.fill(current));
+    });
+    effect(() => {
       for (const [field, message] of Object.entries(this.serverErrors() ?? {})) {
         const control = this.form.get(field);
         control?.setErrors({ server: message });
@@ -38,7 +45,7 @@ export class FileForm {
   }
 
   reset(): void {
-    this.form.reset();
+    this.fill(this.current());
   }
 
   focus(): void {
@@ -51,12 +58,17 @@ export class FileForm {
       return;
     }
     const { title, versionLabel, publicationDate, sourceUrl } = this.form.getRawValue();
-    this.create.emit({
+    const values = {
       title: title.trim(),
       versionLabel: versionLabel.trim() || null,
       publicationDate: publicationDate || null,
       sourceUrl: sourceUrl.trim() || null,
-    });
+    };
+    if (this.editing()) {
+      this.save.emit(values);
+    } else {
+      this.create.emit(values);
+    }
   }
 
   protected fieldError(field: FileField): string | null {
@@ -77,5 +89,14 @@ export class FileForm {
       return field === 'sourceUrl' ? 'Enter a web address that starts with http:// or https://.' : 'Enter a date.';
     }
     return null;
+  }
+
+  private fill(current: UpdateFileRequest | null): void {
+    this.form.reset({
+      title: current?.title ?? '',
+      versionLabel: current?.versionLabel ?? '',
+      publicationDate: current?.publicationDate ?? '',
+      sourceUrl: current?.sourceUrl ?? '',
+    });
   }
 }

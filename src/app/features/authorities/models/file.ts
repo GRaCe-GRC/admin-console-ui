@@ -8,6 +8,13 @@ export interface CreateFileRequest {
   sourceUrl: string | null;
 }
 
+export interface UpdateFileRequest {
+  title: string;
+  sourceUrl: string | null;
+  versionLabel: string | null;
+  publicationDate: string | null;
+}
+
 export function requirementCount(file: DashboardFile): number {
   const count = (requirements: DashboardRequirement[]): number =>
     requirements.reduce((total, requirement) => total + 1 + count(requirement.children), 0);

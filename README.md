@@ -87,6 +87,10 @@ Each framework's name links to its page.
 - A delete confirmation (`DELETE /api/dashboard/files/{id}`). A file that still has requirements
   cannot be deleted: the dialog says so instead of offering Delete, and a `409` from the server
   shows its message
+- An edit (pencil) button on each file row opens the create form as **Edit file**, prefilled →
+  `PUT /api/dashboard/files/{id}` (title, version, publication date, source URL; a cleared optional
+  field is sent as `null`), toast `File saved`. Field errors (`400`), a `409` and a `404` are shown in
+  the form
 - An unknown id shows "Framework not found" with a link back to the authorities
 
 Each file's title links to its page.
@@ -95,7 +99,8 @@ Each file's title links to its page.
 `/files/<id>`:
 
 - Breadcrumb Regulatory data › the authority › the framework › the file, and a summary: version,
-  publication date, a link to the source and the coverage (a wide bar)
+  publication date, a link to the source and the coverage (a wide bar). The pencil next to the
+  title edits the file (the same form and `PUT` as on the framework page)
 - The requirements as a tree (`role="tree"`): provision, heading, text (two lines at most) and
   the number of mapped controls. The top level starts expanded; the chevron expands and collapses
   a node. Keyboard: up and down move, right expands or moves into the children, left collapses or
@@ -189,10 +194,10 @@ src/
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
-        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, CreateFileRequest, CreateRequirementRequest, CreateMappingRequest
+        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, Create/UpdateFileRequest, CreateRequirementRequest, CreateMappingRequest
         │   ├── data-access/authority-api.ts    POST, PUT and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST, PUT and DELETE /api/dashboard/frameworks
-        │   ├── data-access/file-api.ts         POST and DELETE /api/dashboard/files
+        │   ├── data-access/file-api.ts         POST, PUT and DELETE /api/dashboard/files
         │   ├── data-access/requirement-api.ts  POST and DELETE /api/dashboard/requirements
         │   ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
@@ -206,9 +211,9 @@ src/
         │       ├── framework-table/            presentational: the frameworks of an authority
         │       ├── framework-delete-dialog/    presentational: the delete confirmation
         │       ├── framework-form/             presentational: the create and edit form and its validation
-        │       ├── file-table/                 presentational: the files of a framework
+        │       ├── file-table/                 presentational: the files of a framework, edit and delete actions
         │       ├── file-delete-dialog/         presentational: the delete confirmation
-        │       ├── file-form/                  presentational: the create form and its validation
+        │       ├── file-form/                  presentational: the create and edit form and its validation
         │       ├── requirement-tree/           presentational: the requirements tree, its keyboard and filter
         │       ├── requirement-delete-dialog/  presentational: the delete confirmation
         │       ├── requirement-form/           presentational: the create form, its parent choice and validation
