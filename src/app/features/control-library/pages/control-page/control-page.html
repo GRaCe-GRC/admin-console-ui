@@ -1,0 +1,100 @@
+<div class="page">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a routerLink="/control-library">Control library</a>
+    <span aria-hidden="true">›</span>
+    @if (entry()) {
+      <a [routerLink]="groupLink()" data-testid="crumb-group">{{ groupLabel() }}</a>
+      <span aria-hidden="true">›</span>
+    }
+    <b aria-current="page" data-testid="crumb-current">{{ entry()?.control?.controlRef ?? 'Control' }}</b>
+  </nav>
+
+  @if (loadError(); as message) {
+    <p class="load-error" role="alert" data-testid="load-error">{{ message }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state" data-testid="loading">Loading the control…</p>
+  } @else if (notFound()) {
+    <section class="card not-found" data-testid="not-found">
+      <h1>Control not found</h1>
+      <p>There is no control with this id. It may have been deleted.</p>
+      <a class="btn" routerLink="/control-library">Back to the control library</a>
+    </section>
+  } @else if (entry(); as current) {
+    <div class="page-head">
+      <div class="eyebrow">Control</div>
+      <h1>{{ current.control.controlRef }} {{ current.control.title }}</h1>
+      @if (current.control.statement) {
+        <p class="lede" data-testid="statement">{{ current.control.statement }}</p>
+      }
+    </div>
+
+    <dl class="summary" data-testid="summary">
+      <div>
+        <dt>Group</dt>
+        <dd>
+          @if (current.group; as group) {
+            <a class="linkish" [routerLink]="groupLink()"><span class="tag">{{ group.groupRef }}</span> {{ group.title }}</a>
+          } @else {
+            <a class="linkish" [routerLink]="groupLink()">Ungrouped</a>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Enhancements</dt>
+        <dd data-testid="enhancements">
+          @if (current.control.enhancements.length > 0) {
+            @for (enhancement of current.control.enhancements; track enhancement.id; let last = $last) {
+              <a class="linkish" [routerLink]="['/controls', enhancement.id]">{{ enhancement.controlRef }}</a>{{ last ? '' : ', ' }}
+            }
+          } @else if (current.parent; as parent) {
+            Enhancement of <a class="linkish" [routerLink]="['/controls', parent.id]">{{ parent.controlRef }}</a>
+          } @else {
+            None
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Mapped requirements</dt>
+        <dd>{{ mappings().length }}</dd>
+      </div>
+      <div>
+        <dt>Frameworks covered</dt>
+        <dd>{{ frameworkCount() }}</dd>
+      </div>
+    </dl>
+
+    @if (removeError(); as message) {
+      <p class="load-error" role="alert" data-testid="remove-error">{{ message }}</p>
+    }
+
+    <section class="card" aria-labelledby="mappings-title">
+      <div class="card-bar">
+        <div class="card-title" id="mappings-title">
+          Mapped requirements
+          <small data-testid="frameworks-label">{{ frameworksLabel() }}</small>
+        </div>
+        <button class="btn" type="button" data-testid="map-open" (click)="openMap()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+          </svg>
+          Map to requirement
+        </button>
+      </div>
+      <app-mapped-requirement-table [mappings]="mappings()" [removing]="removing()" (remove)="unmap($event)" />
+    </section>
+
+    <dialog #mapDialog class="dialog wide" aria-labelledby="map-requirement-title" data-testid="map-dialog">
+      <app-requirement-picker
+        [options]="options()"
+        [mappedIds]="mappedIds()"
+        [controlLabel]="controlLabel()"
+        [submitting]="submitting()"
+        [error]="mapError()"
+        (picked)="map($event)"
+        (cancelled)="closeMap()"
+      />
+    </dialog>
+  }
+</div>

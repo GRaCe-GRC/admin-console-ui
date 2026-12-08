@@ -58,6 +58,15 @@ tbody tr {
   font-weight: 600;
 }
 
+.open {
+  color: var(--link);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .sub {
   display: block;
   font-size: 0.78rem;

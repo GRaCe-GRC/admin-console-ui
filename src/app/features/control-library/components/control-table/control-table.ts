@@ -1,9 +1,11 @@
 import { Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DashboardControl } from '../../../../core/dashboard/dashboard';
 import { ControlRow } from '../../models/control-tree';
 
 @Component({
   selector: 'app-control-table',
+  imports: [RouterLink],
   templateUrl: './control-table.html',
   styleUrl: './control-table.scss',
 })
