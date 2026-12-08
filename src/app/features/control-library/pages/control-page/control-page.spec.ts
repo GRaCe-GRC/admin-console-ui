@@ -1,0 +1,361 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { polyfillDialog } from '../../../../../testing/dialog';
+import {
+  Dashboard,
+  DashboardAuthority,
+  DashboardControl,
+  DashboardControlGroup,
+  DashboardMappedRequirement,
+  DashboardRequirement,
+} from '../../../../core/dashboard/dashboard';
+import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
+import { Notifications } from '../../../../core/notifications/notifications';
+import { MappingApi } from '../../data-access/mapping-api';
+import { CreateMappingRequest } from '../../models/mapping';
+import { ControlPage } from './control-page';
+
+describe('ControlPage', () => {
+  const requirement = (id: string, provisionRef: string, heading: string): DashboardRequirement => ({
+    id,
+    provisionRef,
+    heading,
+    text: null,
+    createdAt: '2026-11-01T09:00:00Z',
+    createdBy: 'admin-console',
+    mappedControls: [],
+    children: [],
+  });
+  const eba: DashboardAuthority = {
+    id: 'a-eba',
+    name: 'European Banking Authority',
+    jurisdiction: 'EU',
+    enabled: true,
+    createdAt: '2026-11-01T09:00:00Z',
+    createdBy: 'admin-console',
+    frameworks: [
+      {
+        id: 'fw-dora',
+        name: 'Digital Operational Resilience Act',
+        shortName: 'DORA',
+        citation: null,
+        enabled: true,
+        createdAt: '2026-11-01T09:00:00Z',
+        createdBy: 'admin-console',
+        coverage: { mapped: 1, total: 2 },
+        files: [
+          {
+            id: 'f-dora',
+            title: 'DORA (EUR-Lex)',
+            sourceUrl: null,
+            versionLabel: null,
+            publicationDate: null,
+            createdAt: '2026-11-01T09:00:00Z',
+            createdBy: 'admin-console',
+            coverage: { mapped: 1, total: 2 },
+            requirements: [requirement('r-51', 'Art. 5(1)', 'Management body'), requirement('r-52', 'Art. 5(2)', 'Roles and responsibilities')],
+          },
+        ],
+      },
+    ],
+  };
+  const mapped = (mappingId: string, requirementId: string, provisionRef: string, frameworkId: string): DashboardMappedRequirement => ({
+    mappingId,
+    requirementId,
+    provisionRef,
+    heading: 'Heading',
+    fileId: 'f-dora',
+    fileTitle: 'DORA (EUR-Lex)',
+    frameworkId,
+    frameworkName: frameworkId,
+    authorityId: 'a-eba',
+    authorityName: 'European Banking Authority',
+    rationale: null,
+  });
+  const control = (id: string, controlRef: string, title: string, extra: Partial<DashboardControl> = {}): DashboardControl => ({
+    id,
+    controlRef,
+    title,
+    statement: null,
+    createdAt: '2026-11-01T09:00:00Z',
+    createdBy: 'admin-console',
+    mappedRequirements: [],
+    enhancements: [],
+    ...extra,
+  });
+  const ac61 = control('c-ac61', 'AC-6(1)', 'Authorize Access to Security Functions');
+  const ac62 = control('c-ac62', 'AC-6(2)', 'Non-privileged Access');
+  const ac6 = control('c-ac6', 'AC-6', 'Least Privilege', {
+    statement: 'Employ the principle of least privilege.',
+    mappedRequirements: [mapped('m-1', 'r-51', 'Art. 5(1)', 'fw-dora'), mapped('m-2', 'r-9', 'Art. 9', 'fw-mica'), mapped('m-3', 'r-6', 'Art. 6', 'fw-dora')],
+    enhancements: [ac61, ac62],
+  });
+  const ac: DashboardControlGroup = {
+    id: 'g-ac',
+    groupRef: 'AC',
+    title: 'Access Control',
+    createdAt: '2026-11-01T09:00:00Z',
+    createdBy: 'admin-console',
+    controls: [ac6],
+    children: [],
+  };
+  const pm1 = control('c-pm1', 'PM-1', 'Program Plan');
+
+  function dashboardOf(groups: DashboardControlGroup[], ungrouped: DashboardControl[] = [pm1]): Observable<Dashboard> {
+    return of({ authorities: [eba], controlGroups: groups, ungroupedControls: ungrouped });
+  }
+
+  let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
+  let create: ReturnType<typeof vi.fn<(request: CreateMappingRequest) => Observable<void>>>;
+  let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
+  let show: ReturnType<typeof vi.fn<(text: string) => void>>;
+  let fixture: ComponentFixture<ControlPage>;
+  let page: HTMLElement;
+
+  async function render(id = ac6.id): Promise<void> {
+    fixture = TestBed.createComponent(ControlPage);
+    fixture.componentRef.setInput('id', id);
+    page = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  function text(testId: string): string | undefined {
+    return page.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+  }
+
+  async function click(testId: string): Promise<void> {
+    page.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+    await settle();
+  }
+
+  function summary(): string[][] {
+    return Array.from(page.querySelectorAll('.summary > div')).map((item) => [
+      item.querySelector('dt')!.textContent!.trim(),
+      item.querySelector('dd')!.textContent!.replace(/\s+/g, ' ').trim(),
+    ]);
+  }
+
+  function dialog(): HTMLDialogElement {
+    return page.querySelector<HTMLDialogElement>('[data-testid="map-dialog"]')!;
+  }
+
+  beforeAll(() => polyfillDialog());
+
+  beforeEach(() => {
+    get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf([ac]));
+    create = vi.fn<(request: CreateMappingRequest) => Observable<void>>(() => of(undefined));
+    remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+    show = vi.fn<(text: string) => void>();
+    TestBed.configureTestingModule({
+      imports: [ControlPage],
+      providers: [
+        provideRouter([]),
+        { provide: DashboardApi, useValue: { get } },
+        { provide: MappingApi, useValue: { create, delete: remove } },
+        { provide: Notifications, useValue: { show } },
+      ],
+    });
+  });
+
+  it('shows the breadcrumb through the group and the control with its statement', async () => {
+    await render();
+
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('.crumbs a'));
+    expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+      ['Control library', '/control-library'],
+      ['AC · Access Control', '/control-library/g-ac'],
+    ]);
+    expect(text('crumb-current')).toBe('AC-6');
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe('AC-6 Least Privilege');
+    expect(text('statement')).toBe('Employ the principle of least privilege.');
+  });
+
+  it('shows the summary: group, enhancements, mapped requirements and frameworks covered', async () => {
+    await render();
+
+    expect(summary()).toEqual([
+      ['Group', 'AC Access Control'],
+      ['Enhancements', 'AC-6(1), AC-6(2)'],
+      ['Mapped requirements', '3'],
+      ['Frameworks covered', '2'],
+    ]);
+    expect(Array.from(page.querySelectorAll('[data-testid="enhancements"] a')).map((link) => link.getAttribute('href'))).toEqual([
+      '/controls/c-ac61',
+      '/controls/c-ac62',
+    ]);
+    expect(text('frameworks-label')).toBe('across 2 frameworks');
+  });
+
+  it('says which control an enhancement enhances', async () => {
+    await render(ac61.id);
+
+    expect(summary()[1]).toEqual(['Enhancements', 'Enhancement of AC-6']);
+    expect(page.querySelector('[data-testid="enhancements"] a')?.getAttribute('href')).toBe('/controls/c-ac6');
+    expect(text('crumb-group')).toBe('AC · Access Control');
+    expect(page.querySelector('[data-testid="statement"]')).toBeNull();
+    expect(text('frameworks-label')).toBe('across 0 frameworks');
+    expect(text('mappings-empty')).toContain('not mapped to any requirement yet');
+  });
+
+  it('shows an ungrouped control', async () => {
+    await render(pm1.id);
+
+    expect(summary().slice(0, 2)).toEqual([
+      ['Group', 'Ungrouped'],
+      ['Enhancements', 'None'],
+    ]);
+    expect(page.querySelector('[data-testid="crumb-group"]')?.getAttribute('href')).toBe('/control-library/ungrouped');
+    expect(text('crumb-group')).toBe('Ungrouped controls');
+  });
+
+  it('lists the mapped requirements', async () => {
+    await render();
+
+    expect(page.querySelectorAll('app-mapped-requirement-table tbody tr')).toHaveLength(3);
+    expect(page.querySelector('a.req-link')?.getAttribute('href')).toBe('/files/f-dora');
+  });
+
+  it('shows a friendly message for an unknown control', async () => {
+    await render('00000000-0000-4000-8000-000000000000');
+
+    expect(text('not-found')).toContain('Control not found');
+    expect(page.querySelector('[data-testid="not-found"] a')?.getAttribute('href')).toBe('/control-library');
+    expect(text('crumb-current')).toBe('Control');
+    expect(page.querySelector('[data-testid="crumb-group"]')).toBeNull();
+  });
+
+  it('shows a loading message until the dashboard arrives', async () => {
+    get.mockReturnValue(new Subject<Dashboard>());
+    await render();
+
+    expect(text('loading')).toBe('Loading the control…');
+    expect(page.querySelector('[data-testid="not-found"]')).toBeNull();
+  });
+
+  it('shows a message when the dashboard cannot be loaded', async () => {
+    get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+    await render();
+
+    expect(text('load-error')).toBe('The control could not be loaded. Try again later.');
+    expect(page.querySelector('[data-testid="not-found"]')).toBeNull();
+  });
+
+  describe('mapping to a requirement', () => {
+    it('opens the picker with the requirements of every framework and the mapped ones disabled', async () => {
+      await render();
+      expect(dialog().open).toBe(false);
+
+      await click('map-open');
+
+      expect(dialog().open).toBe(true);
+      expect(text('picker-control')).toBe('AC-6 Least Privilege');
+      expect(page.querySelector('[data-testid="pick-Art. 5(1)"]')?.getAttribute('aria-disabled')).toBe('true');
+      expect(page.querySelector('[data-testid="pick-Art. 5(2)"]')?.getAttribute('aria-disabled')).toBe('false');
+      expect(document.activeElement).toBe(page.querySelector('#map-search'));
+    });
+
+    it('maps the picked requirement, closes the picker, confirms and reloads', async () => {
+      await render();
+      await click('map-open');
+      const rationale = page.querySelector<HTMLTextAreaElement>('#map-rationale')!;
+      rationale.value = 'Defines the ICT roles.';
+      rationale.dispatchEvent(new Event('input'));
+
+      await click('pick-Art. 5(2)');
+
+      expect(create).toHaveBeenCalledWith({ requirementId: 'r-52', controlId: 'c-ac6', rationale: 'Defines the ICT roles.' });
+      expect(dialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Requirement mapped');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the server 409 and reloads', async () => {
+      const detail = 'Requirement r-52 is already mapped to control c-ac6';
+      create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail } })));
+      await render();
+      await click('map-open');
+
+      await click('pick-Art. 5(2)');
+
+      expect(dialog().open).toBe(true);
+      expect(text('picker-error')).toBe(detail);
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('falls back to default messages', async () => {
+      await render();
+      await click('map-open');
+
+      const cases: [number, string][] = [
+        [409, 'This control is already mapped to that requirement.'],
+        [404, 'The requirement or the control no longer exists. The list has been refreshed.'],
+        [400, 'The mapping is not valid.'],
+        [502, 'The mapping could not be created. Try again later.'],
+      ];
+      for (const [status, message] of cases) {
+        create.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: {} })));
+        await click('pick-Art. 5(2)');
+        expect(text('picker-error')).toBe(message);
+      }
+    });
+
+    it('closes the picker and clears earlier errors when reopened', async () => {
+      create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await click('map-open');
+      await click('pick-Art. 5(2)');
+
+      await click('picker-cancel');
+      expect(dialog().open).toBe(false);
+
+      await click('map-open');
+      expect(page.querySelector('[data-testid="picker-error"]')).toBeNull();
+    });
+  });
+
+  describe('removing a mapping', () => {
+    it('removes it, confirms and reloads', async () => {
+      await render();
+
+      await click('unmap-Art. 9');
+
+      expect(remove).toHaveBeenCalledWith('m-2');
+      expect(show).toHaveBeenCalledWith('Mapping removed');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('refreshes and explains when the mapping no longer exists', async () => {
+      remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+
+      await click('unmap-Art. 9');
+
+      expect(text('remove-error')).toBe('This mapping no longer exists. The page has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('explains other failures and clears the message on the next try', async () => {
+      remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+
+      await click('unmap-Art. 9');
+      expect(text('remove-error')).toBe('The mapping could not be removed. Try again later.');
+      expect(get).toHaveBeenCalledTimes(1);
+
+      remove.mockReturnValue(of(undefined));
+      await click('unmap-Art. 9');
+      expect(page.querySelector('[data-testid="remove-error"]')).toBeNull();
+    });
+  });
+});

@@ -4,7 +4,8 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
-> frameworks) and the control library at `/control-library` (groups and controls; create and delete them), loaded from
+> frameworks) and the control library at `/control-library` (groups and controls; create and delete them) with a
+> control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
 > `GET /api/dashboard`.
 
 ## Stack
@@ -84,11 +85,29 @@ authorities):
   control with enhancements, cannot be deleted: the dialog says so instead of offering Delete, and a
   `409` from the server shows its message
 
+Each control's title links to its page.
+
+## Control page
+`/controls/<id>`:
+
+- Breadcrumb Control library › its group (or Ungrouped controls) › the control, the statement under
+  the title, and a summary: group, enhancements (or the control it enhances), number of mapped
+  requirements and of frameworks they belong to
+- A table of the mapped requirements: framework and authority, provision and heading (a link to the
+  file page `/files/<id>`) with the file's title, rationale, and a button to remove the mapping
+  (`DELETE /api/dashboard/mappings/{id}`)
+- **Map to requirement** opens a picker of the lowest-level provisions of every framework, searchable
+  by provision, heading or framework name, with an optional rationale. Requirements already mapped
+  to the control are disabled. Picking one sends `POST /api/dashboard/mappings`; a `409` from the
+  server shows its message
+- An unknown id shows "Control not found" with a link back to the control library
+
 The data comes from one call, `GET /api/dashboard`, which returns the whole tree (authorities,
 frameworks, files, requirements, coverage, mappings and the control library). `DashboardStore`
 loads it once and every page reads it from there; after each create or delete the page calls
 `reload()`. Writes go to their own endpoints (`POST`/`DELETE /api/dashboard/authorities`,
-`/api/dashboard/frameworks`, `/api/dashboard/control-groups` and `/api/dashboard/controls`).
+`/api/dashboard/frameworks`, `/api/dashboard/control-groups`, `/api/dashboard/controls` and
+`/api/dashboard/mappings`).
 
 ## Project structure
 Code is grouped by feature. Each component has its own folder with `.ts`, `.html`, `.scss` and
@@ -126,18 +145,24 @@ src/
         │       ├── framework-form/             presentational: the create form and its validation
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
         └── control-library/
-            ├── control-library.routes.ts       feature routes (lazy-loaded at /control-library): '' and ':groupId'
+            ├── control-library.routes.ts       feature routes, lazy-loaded at /control-library ('' and ':groupId')
+            │                                   and at /controls (':id')
             ├── models/                         control-tree (groups and controls in tree order, with their depth),
-            │                                   CreateControlGroupRequest, CreateControlRequest
+            │                                   requirement-option (the provisions to map to),
+            │                                   CreateControlGroupRequest, CreateControlRequest, CreateMappingRequest
             ├── data-access/control-group-api.ts  POST and DELETE /api/dashboard/control-groups
             ├── data-access/control-api.ts      POST and DELETE /api/dashboard/controls
+            ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
             ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls, dialogs
+            ├── pages/control-page/             page: breadcrumb, summary, mapped requirements, the map picker
             └── components/
                 ├── control-group-tree/         presentational: the groups, a link and a delete action per group
                 ├── control-table/              presentational: the controls and their enhancements, a delete action
                 ├── control-group-form/         presentational: the group create form and its validation
                 ├── control-form/               presentational: the control create form and its validation
-                └── library-delete-dialog/      presentational: the delete confirmation for groups and controls
+                ├── library-delete-dialog/      presentational: the delete confirmation for groups and controls
+                ├── mapped-requirement-table/   presentational: a control's mapped requirements, a remove action
+                └── requirement-picker/         presentational: the searchable requirement list and rationale
 ```
 
 Colours, fonts and shadows are CSS custom properties in `styles.scss`, with dark values under

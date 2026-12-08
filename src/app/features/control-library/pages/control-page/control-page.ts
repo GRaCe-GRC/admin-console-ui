@@ -1,0 +1,122 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DashboardMappedRequirement } from '../../../../core/dashboard/dashboard';
+import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
+import { detailOf } from '../../../../core/http/problem-detail';
+import { Notifications } from '../../../../core/notifications/notifications';
+import { MappedRequirementTable } from '../../components/mapped-requirement-table/mapped-requirement-table';
+import { RequirementPick, RequirementPicker } from '../../components/requirement-picker/requirement-picker';
+import { MappingApi } from '../../data-access/mapping-api';
+import { UNGROUPED, controlEntries } from '../../models/control-tree';
+import { requirementOptions } from '../../models/requirement-option';
+
+@Component({
+  selector: 'app-control-page',
+  imports: [MappedRequirementTable, RequirementPicker, RouterLink],
+  templateUrl: './control-page.html',
+  styleUrl: './control-page.scss',
+})
+export class ControlPage implements OnInit {
+  private readonly store = inject(DashboardStore);
+  private readonly api = inject(MappingApi);
+  private readonly notifications = inject(Notifications);
+  private readonly picker = viewChild(RequirementPicker);
+  private readonly mapDialog = viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
+
+  readonly id = input.required<string>();
+
+  protected readonly loading = computed(() => this.store.loading() && this.store.dashboard() === null);
+  protected readonly loadError = computed(() => (this.store.loadFailed() ? 'The control could not be loaded. Try again later.' : null));
+  protected readonly entry = computed(() => {
+    const dashboard = this.store.dashboard();
+    return dashboard ? (controlEntries(dashboard.controlGroups, dashboard.ungroupedControls).find((entry) => entry.control.id === this.id()) ?? null) : null;
+  });
+  protected readonly notFound = computed(() => this.store.dashboard() !== null && this.entry() === null);
+  protected readonly groupLink = computed(() => ['/control-library', this.entry()?.group?.id ?? UNGROUPED]);
+  protected readonly groupLabel = computed(() => {
+    const group = this.entry()?.group;
+    return group ? `${group.groupRef} · ${group.title}` : 'Ungrouped controls';
+  });
+  protected readonly mappings = computed(() => this.entry()?.control.mappedRequirements ?? []);
+  protected readonly frameworkCount = computed(() => new Set(this.mappings().map((mapping) => mapping.frameworkId)).size);
+  protected readonly frameworksLabel = computed(() => {
+    const count = this.frameworkCount();
+    return `across ${count} ${count === 1 ? 'framework' : 'frameworks'}`;
+  });
+  protected readonly options = computed(() => requirementOptions(this.store.authorities()));
+  protected readonly mappedIds = computed(() => this.mappings().map((mapping) => mapping.requirementId));
+  protected readonly controlLabel = computed(() => {
+    const control = this.entry()?.control;
+    return control ? `${control.controlRef} ${control.title}` : '';
+  });
+
+  protected readonly submitting = signal(false);
+  protected readonly mapError = signal<string | null>(null);
+  protected readonly removing = signal<string | null>(null);
+  protected readonly removeError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.store.load();
+  }
+
+  protected openMap(): void {
+    this.mapError.set(null);
+    this.picker()?.reset();
+    this.mapDialog()?.nativeElement.showModal();
+    this.picker()?.focus();
+  }
+
+  protected closeMap(): void {
+    this.mapDialog()?.nativeElement.close();
+  }
+
+  protected map(pick: RequirementPick): void {
+    this.submitting.set(true);
+    this.mapError.set(null);
+    this.api.create({ requirementId: pick.requirementId, controlId: this.id(), rationale: pick.rationale }).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.closeMap();
+        this.picker()?.reset();
+        this.notifications.show('Requirement mapped');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (error.status === 409) {
+          this.mapError.set(detailOf(error) ?? 'This control is already mapped to that requirement.');
+          this.store.reload();
+        } else if (error.status === 404) {
+          this.mapError.set('The requirement or the control no longer exists. The list has been refreshed.');
+          this.store.reload();
+        } else if (error.status === 400) {
+          this.mapError.set(detailOf(error) ?? 'The mapping is not valid.');
+        } else {
+          this.mapError.set('The mapping could not be created. Try again later.');
+        }
+      },
+    });
+  }
+
+  protected unmap(mapping: DashboardMappedRequirement): void {
+    this.removing.set(mapping.mappingId);
+    this.removeError.set(null);
+    this.api.delete(mapping.mappingId).subscribe({
+      next: () => {
+        this.removing.set(null);
+        this.notifications.show('Mapping removed');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.removing.set(null);
+        if (error.status === 404) {
+          this.removeError.set('This mapping no longer exists. The page has been refreshed.');
+          this.store.reload();
+        } else {
+          this.removeError.set('The mapping could not be removed. Try again later.');
+        }
+      },
+    });
+  }
+}

@@ -1,5 +1,5 @@
 import { DashboardControl, DashboardControlGroup } from '../../../core/dashboard/dashboard';
-import { controlRows, groupRows } from './control-tree';
+import { controlEntries, controlRows, groupRows } from './control-tree';
 
 describe('control tree', () => {
   function control(controlRef: string, enhancements: DashboardControl[] = []): DashboardControl {
@@ -47,5 +47,19 @@ describe('control tree', () => {
   it('returns no rows for empty lists', () => {
     expect(groupRows([])).toEqual([]);
     expect(controlRows([])).toEqual([]);
+  });
+
+  it('lists every control with its group, enhancements and ungrouped controls included', () => {
+    const ac6 = control('AC-6', [control('AC-6(1)')]);
+    const ac1 = { ...group('AC.1'), controls: [control('AC-1')] };
+    const ac = { ...group('AC', [ac1]), controls: [ac6] };
+    const entries = controlEntries([ac], [control('PM-1')]);
+
+    expect(entries.map((entry) => [entry.control.controlRef, entry.group?.groupRef ?? null, entry.parent?.controlRef ?? null])).toEqual([
+      ['AC-6', 'AC', null],
+      ['AC-6(1)', 'AC', 'AC-6'],
+      ['AC-1', 'AC.1', null],
+      ['PM-1', null, null],
+    ]);
   });
 });

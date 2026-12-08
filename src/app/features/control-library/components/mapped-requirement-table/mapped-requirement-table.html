@@ -1,0 +1,57 @@
+@if (mappings().length === 0) {
+  <p class="state" data-testid="mappings-empty">This control is not mapped to any requirement yet. Use Map to requirement to add one.</p>
+} @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Framework</th>
+          <th scope="col">Requirement</th>
+          <th scope="col">Rationale</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (mapping of mappings(); track mapping.mappingId) {
+          <tr [attr.data-testid]="'mapping-' + mapping.provisionRef">
+            <td>
+              <span class="name">{{ mapping.frameworkName }}</span>
+              <span class="sub">{{ mapping.authorityName }}</span>
+            </td>
+            <td>
+              <a class="req-link" [routerLink]="['/files', mapping.fileId]">
+                <span class="tag">{{ mapping.provisionRef }}</span>
+                @if (mapping.heading) {
+                  {{ mapping.heading }}
+                }
+              </a>
+              <span class="sub">{{ mapping.fileTitle }}</span>
+            </td>
+            <td>
+              @if (mapping.rationale) {
+                <span class="rationale">{{ mapping.rationale }}</span>
+              } @else {
+                <span class="hint">No rationale recorded</span>
+              }
+            </td>
+            <td class="actions">
+              <button
+                class="icon-btn"
+                type="button"
+                title="Remove mapping"
+                [attr.aria-label]="'Remove mapping to ' + mapping.provisionRef"
+                [attr.data-testid]="'unmap-' + mapping.provisionRef"
+                [disabled]="removing() === mapping.mappingId"
+                (click)="remove.emit(mapping)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

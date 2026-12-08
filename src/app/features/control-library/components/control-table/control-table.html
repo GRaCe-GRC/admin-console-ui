@@ -17,7 +17,7 @@
           <tr [attr.data-testid]="'control-' + row.control.controlRef">
             <td class="ref" [style.padding-left.px]="18 + row.depth * 20"><span class="tag">{{ row.control.controlRef }}</span></td>
             <td>
-              <span class="name">{{ row.control.title }}</span>
+              <a class="name open" [routerLink]="['/controls', row.control.id]">{{ row.control.title }}</a>
               @if (row.parent; as parent) {
                 <span class="sub">Enhancement of {{ parent.controlRef }}</span>
               }

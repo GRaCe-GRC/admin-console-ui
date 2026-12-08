@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { DashboardControl, DashboardMappedRequirement } from '../../../../core/dashboard/dashboard';
 import { controlRows } from '../../models/control-tree';
 import { ControlTable } from './control-table';
@@ -40,6 +41,8 @@ describe('ControlTable', () => {
   let fixture: ComponentFixture<ControlTable>;
   let element: HTMLElement;
 
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
   function render(controls: DashboardControl[], emptyText = 'This group has no controls yet.'): void {
     fixture = TestBed.createComponent(ControlTable);
     fixture.componentRef.setInput('rows', controlRows(controls));
@@ -58,6 +61,12 @@ describe('ControlTable', () => {
     expect(Array.from(element.querySelectorAll('thead th')).map((cell) => cell.textContent?.trim())).toEqual(['Ref', 'Control', 'Statement', 'Mapped to', 'Actions']);
     expect(cells('control-AC-6')).toEqual(['AC-6', 'Least Privilege', 'Employ the principle of least privilege.', '2 requirements', '']);
     expect(element.querySelector('[data-testid="control-AC-6"] .clamp')?.getAttribute('title')).toBe('Employ the principle of least privilege.');
+  });
+
+  it('links each control to its page', () => {
+    render([ac6]);
+
+    expect(element.querySelector('[data-testid="control-AC-6(1)"] a.name')?.getAttribute('href')).toBe('/controls/c-ac61');
   });
 
   it('indents enhancements under their control and names it', () => {

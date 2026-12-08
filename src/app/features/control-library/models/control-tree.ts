@@ -30,3 +30,14 @@ export function controlRows(controls: DashboardControl[]): ControlRow[] {
   }
   return rows;
 }
+
+export interface ControlEntry extends ControlRow {
+  group: DashboardControlGroup | null;
+}
+
+export function controlEntries(groups: DashboardControlGroup[], ungroupedControls: DashboardControl[]): ControlEntry[] {
+  return [
+    ...groupRows(groups).flatMap(({ group }) => controlRows(group.controls).map((row) => ({ ...row, group }))),
+    ...controlRows(ungroupedControls).map((row) => ({ ...row, group: null })),
+  ];
+}

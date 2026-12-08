@@ -6,6 +6,7 @@ import { DashboardApi } from './core/dashboard/dashboard-api';
 import { AuthoritiesDashboard } from './features/authorities/pages/authorities-dashboard/authorities-dashboard';
 import { AuthorityPage } from './features/authorities/pages/authority-page/authority-page';
 import { ControlLibraryPage } from './features/control-library/pages/control-library-page/control-library-page';
+import { ControlPage } from './features/control-library/pages/control-page/control-page';
 
 describe('appConfig routes', () => {
   const authority = {
@@ -24,7 +25,18 @@ describe('appConfig routes', () => {
     title: 'Access Control',
     createdAt: '2026-11-01T09:00:00Z',
     createdBy: 'admin-console',
-    controls: [],
+    controls: [
+      {
+        id: '9d8c7b6a-0000-4000-8000-000000000001',
+        controlRef: 'AC-2',
+        title: 'Account Management',
+        statement: null,
+        createdAt: '2026-11-01T09:00:00Z',
+        createdBy: 'admin-console',
+        mappedRequirements: [],
+        enhancements: [],
+      },
+    ],
     children: [],
   };
 
@@ -65,5 +77,13 @@ describe('appConfig routes', () => {
     await harness.navigateByUrl(`/control-library/${group.id}`, ControlLibraryPage);
 
     expect(harness.routeNativeElement?.querySelector('[data-testid="group-AC"] a')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens the control page with the id from the URL', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/controls/${group.controls[0].id}`, ControlPage);
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('AC-2 Account Management');
   });
 });
