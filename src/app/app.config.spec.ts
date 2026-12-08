@@ -5,6 +5,7 @@ import { appConfig } from './app.config';
 import { DashboardApi } from './core/dashboard/dashboard-api';
 import { AuthoritiesDashboard } from './features/authorities/pages/authorities-dashboard/authorities-dashboard';
 import { AuthorityPage } from './features/authorities/pages/authority-page/authority-page';
+import { ControlLibraryPage } from './features/control-library/pages/control-library-page/control-library-page';
 
 describe('appConfig routes', () => {
   const authority = {
@@ -17,11 +18,21 @@ describe('appConfig routes', () => {
     frameworks: [],
   };
 
+  const group = {
+    id: '6c5b4a39-0000-4000-8000-000000000001',
+    groupRef: 'AC',
+    title: 'Access Control',
+    createdAt: '2026-11-01T09:00:00Z',
+    createdBy: 'admin-console',
+    controls: [],
+    children: [],
+  };
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
         ...appConfig.providers,
-        { provide: DashboardApi, useValue: { get: () => of({ authorities: [authority], controlGroups: [], ungroupedControls: [] }) } },
+        { provide: DashboardApi, useValue: { get: () => of({ authorities: [authority], controlGroups: [group], ungroupedControls: [] }) } },
       ],
     });
   });
@@ -38,5 +49,21 @@ describe('appConfig routes', () => {
     await harness.navigateByUrl(`/authorities/${authority.id}`, AuthorityPage);
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('European Banking Authority');
+  });
+
+  it('opens the control library', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/control-library', ControlLibraryPage);
+
+    expect(harness.routeNativeElement?.querySelector('[data-testid="controls-title"]')?.textContent?.trim()).toBe('AC · Access Control');
+  });
+
+  it('opens the control library on the group from the URL', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/control-library/${group.id}`, ControlLibraryPage);
+
+    expect(harness.routeNativeElement?.querySelector('[data-testid="group-AC"] a')?.getAttribute('aria-current')).toBe('page');
   });
 });

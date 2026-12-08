@@ -1,0 +1,33 @@
+@if (nodes().length === 0 && ungroupedCount() === 0) {
+  <p class="state" data-testid="groups-empty">No control groups yet.</p>
+} @else {
+  <ul class="tree" aria-label="Control groups">
+    @for (node of nodes(); track node.group.id) {
+      <li [style.padding-left.px]="node.depth * 22" [attr.data-testid]="'group-' + node.group.groupRef">
+        <a
+          class="node"
+          [routerLink]="['/control-library', node.group.id]"
+          [attr.aria-current]="node.group.id === selectedId() ? 'page' : null"
+        >
+          <span class="node-head">
+            <span class="tag">{{ node.group.groupRef }}</span>
+            <span class="heading">{{ node.group.title }}</span>
+          </span>
+          <span class="count-chip" [attr.aria-label]="node.count + (node.count === 1 ? ' control' : ' controls')">{{ node.count }}</span>
+        </a>
+      </li>
+    }
+    @if (ungroupedCount() > 0) {
+      <li class="ungrouped" data-testid="group-ungrouped">
+        <a class="node" [routerLink]="['/control-library', ungrouped]" [attr.aria-current]="selectedId() === ungrouped ? 'page' : null">
+          <span class="node-head">
+            <span class="heading">Ungrouped controls</span>
+          </span>
+          <span class="count-chip" [attr.aria-label]="ungroupedCount() + (ungroupedCount() === 1 ? ' control' : ' controls')">{{
+            ungroupedCount()
+          }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+}

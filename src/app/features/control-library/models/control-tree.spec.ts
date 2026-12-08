@@ -1,0 +1,51 @@
+import { DashboardControl, DashboardControlGroup } from '../../../core/dashboard/dashboard';
+import { controlRows, groupRows } from './control-tree';
+
+describe('control tree', () => {
+  function control(controlRef: string, enhancements: DashboardControl[] = []): DashboardControl {
+    return {
+      id: controlRef,
+      controlRef,
+      title: controlRef,
+      statement: null,
+      createdAt: '2026-11-01T09:00:00Z',
+      createdBy: 'admin-console',
+      mappedRequirements: [],
+      enhancements,
+    };
+  }
+
+  function group(groupRef: string, children: DashboardControlGroup[] = []): DashboardControlGroup {
+    return { id: groupRef, groupRef, title: groupRef, createdAt: '2026-11-01T09:00:00Z', createdBy: 'admin-console', controls: [], children };
+  }
+
+  it('lists nested groups depth first with their depth', () => {
+    const rows = groupRows([group('AC', [group('AC.1', [group('AC.1.a')]), group('AC.2')]), group('IA')]);
+
+    expect(rows.map((row) => [row.group.groupRef, row.depth])).toEqual([
+      ['AC', 0],
+      ['AC.1', 1],
+      ['AC.1.a', 2],
+      ['AC.2', 1],
+      ['IA', 0],
+    ]);
+  });
+
+  it('lists enhancements right under the control they enhance', () => {
+    const ac6 = control('AC-6', [control('AC-6(1)', [control('AC-6(1)(a)')]), control('AC-6(2)')]);
+    const rows = controlRows([control('AC-2'), ac6]);
+
+    expect(rows.map((row) => [row.control.controlRef, row.depth, row.parent?.controlRef ?? null])).toEqual([
+      ['AC-2', 0, null],
+      ['AC-6', 0, null],
+      ['AC-6(1)', 1, 'AC-6'],
+      ['AC-6(1)(a)', 2, 'AC-6(1)'],
+      ['AC-6(2)', 1, 'AC-6'],
+    ]);
+  });
+
+  it('returns no rows for empty lists', () => {
+    expect(groupRows([])).toEqual([]);
+    expect(controlRows([])).toEqual([]);
+  });
+});

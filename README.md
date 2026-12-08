@@ -4,7 +4,8 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
-> frameworks), loaded from `GET /api/dashboard`.
+> frameworks) and the control library at `/control-library` (groups and controls), loaded from
+> `GET /api/dashboard`.
 
 ## Stack
 - Angular (latest stable at setup), TypeScript
@@ -59,6 +60,20 @@ Each authority's name links to its page.
   shows its message
 - An unknown id shows "Authority not found" with a link back to the authorities
 
+## Control library
+`/control-library` (the header's **Control library** section; **Regulatory data** leads to the
+authorities):
+
+- Breadcrumb Control library › the selected group, and the groups as a tree: nested groups are
+  indented under their parent, each with its number of controls (enhancements included)
+- The selected group's controls: reference, title, statement (two lines at most; the full text is
+  the tooltip) and the number of mapped requirements. Enhancements are indented under the control
+  they enhance and say "Enhancement of <ref>"
+- `/control-library/<group id>` selects a group; without an id the first group is selected.
+  Controls without a group are listed under **Ungrouped controls** at the end of the tree
+  (`/control-library/ungrouped`), shown only when there are some. An unknown id shows "Group not
+  found"
+
 The data comes from one call, `GET /api/dashboard`, which returns the whole tree (authorities,
 frameworks, files, requirements, coverage, mappings and the control library). `DashboardStore`
 loads it once and every page reads it from there; after each create or delete the page calls
@@ -81,25 +96,32 @@ src/
     │   ├── dashboard/dashboard-api.ts    GET /api/dashboard
     │   ├── dashboard/dashboard-store.ts  the loaded dashboard as signals, load() once and reload() after writes
     │   ├── http/problem-detail.ts        problem details: type and helpers to read detail and field errors
-    │   ├── layout/app-header/            header band: logo, product name, user
+    │   ├── layout/app-header/            header band: logo, product name, sections, user
     │   ├── layout/logo-mark/             the three-node logo as inline SVG
     │   └── notifications/                Notifications service and the toast that shows it
     └── features/
-        └── authorities/
-            ├── authorities.routes.ts           feature routes (lazy-loaded at /authorities): '' and ':id'
-            ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest
-            ├── data-access/authority-api.ts    POST and DELETE /api/dashboard/authorities
-            ├── data-access/framework-api.ts    POST and DELETE /api/dashboard/frameworks
-            ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
-            ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
+        ├── authorities/
+        │   ├── authorities.routes.ts           feature routes (lazy-loaded at /authorities): '' and ':id'
+        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest
+        │   ├── data-access/authority-api.ts    POST and DELETE /api/dashboard/authorities
+        │   ├── data-access/framework-api.ts    POST and DELETE /api/dashboard/frameworks
+        │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
+        │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
+        │   └── components/
+        │       ├── authority-table/            presentational: the table, a link and a delete action per row
+        │       ├── authority-delete-dialog/    presentational: the delete confirmation
+        │       ├── authority-form/             presentational: the create form and its validation
+        │       ├── framework-table/            presentational: the frameworks of an authority
+        │       ├── framework-delete-dialog/    presentational: the delete confirmation
+        │       ├── framework-form/             presentational: the create form and its validation
+        │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
+        └── control-library/
+            ├── control-library.routes.ts       feature routes (lazy-loaded at /control-library): '' and ':groupId'
+            ├── models/control-tree.ts          groups and controls flattened in tree order, with their depth
+            ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls
             └── components/
-                ├── authority-table/            presentational: the table, a link and a delete action per row
-                ├── authority-delete-dialog/    presentational: the delete confirmation
-                ├── authority-form/             presentational: the create form and its validation
-                ├── framework-table/            presentational: the frameworks of an authority
-                ├── framework-delete-dialog/    presentational: the delete confirmation
-                ├── framework-form/             presentational: the create form and its validation
-                └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
+                ├── control-group-tree/         presentational: the groups, a link per group, control counts
+                └── control-table/              presentational: the controls and their enhancements
 ```
 
 Colours, fonts and shadows are CSS custom properties in `styles.scss`, with dark values under

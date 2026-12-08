@@ -1,0 +1,17 @@
+import { Component, input } from '@angular/core';
+import { ControlRow } from '../../models/control-tree';
+
+@Component({
+  selector: 'app-control-table',
+  templateUrl: './control-table.html',
+  styleUrl: './control-table.scss',
+})
+export class ControlTable {
+  readonly rows = input.required<ControlRow[]>();
+  readonly emptyText = input('');
+
+  protected mappedLabel(row: ControlRow): string {
+    const count = row.control.mappedRequirements.length;
+    return `${count} ${count === 1 ? 'requirement' : 'requirements'}`;
+  }
+}
