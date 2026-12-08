@@ -19,7 +19,7 @@ import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
 import { UpdateFileRequest } from '../../models/file';
 import { CreateMappingRequest } from '../../models/mapping';
-import { CreateRequirementRequest } from '../../models/requirement';
+import { CreateRequirementRequest, UpdateRequirementRequest } from '../../models/requirement';
 import { FilePage } from './file-page';
 
 describe('FilePage', () => {
@@ -97,6 +97,7 @@ describe('FilePage', () => {
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let create: ReturnType<typeof vi.fn<(request: CreateRequirementRequest) => Observable<string | null>>>;
+  let update: ReturnType<typeof vi.fn<(id: string, request: UpdateRequirementRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let createMapping: ReturnType<typeof vi.fn<(request: CreateMappingRequest) => Observable<void>>>;
@@ -174,6 +175,7 @@ describe('FilePage', () => {
   beforeEach(() => {
     get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf(lex));
     create = vi.fn<(request: CreateRequirementRequest) => Observable<string | null>>(() => of('id-new'));
+    update = vi.fn<(id: string, request: UpdateRequirementRequest) => Observable<void>>(() => of(undefined));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
     createMapping = vi.fn<(request: CreateMappingRequest) => Observable<void>>(() => of(undefined));
@@ -184,7 +186,7 @@ describe('FilePage', () => {
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
-        { provide: RequirementApi, useValue: { create, delete: remove } },
+        { provide: RequirementApi, useValue: { create, update, delete: remove } },
         { provide: MappingApi, useValue: { create: createMapping, delete: removeMapping } },
         { provide: FileApi, useValue: { update: updateFile } },
         { provide: Notifications, useValue: { show } },
@@ -438,22 +440,22 @@ describe('FilePage', () => {
   it('asks for confirmation before deleting a requirement without children', async () => {
     await render();
 
-    await askToDelete('Art. 6');
+    await askToDelete('Art. 5(2)');
 
     expect(dialog('delete-dialog').open).toBe(true);
-    expect(text('requirement-delete-text')).toContain('Art. 6 Heading Art. 6 will be removed from the regulatory database');
+    expect(text('requirement-delete-text')).toContain('Art. 5(2) Heading Art. 5(2) will be removed from the regulatory database');
     expect(remove).not.toHaveBeenCalled();
   });
 
   it('deletes the requirement, clears the selection, confirms and reloads', async () => {
     await render();
-    await select('Art. 6');
-    get.mockReturnValue(dashboardOf({ ...lex, requirements: [art5] }));
-    await askToDelete('Art. 6');
+    await select('Art. 5(2)');
+    get.mockReturnValue(dashboardOf({ ...lex, requirements: [{ ...art5, children: [art51] }, art6] }));
+    await askToDelete('Art. 5(2)');
 
     await confirmDelete();
 
-    expect(remove).toHaveBeenCalledWith(art6.id);
+    expect(remove).toHaveBeenCalledWith(art52.id);
     expect(dialog('delete-dialog').open).toBe(false);
     expect(show).toHaveBeenCalledWith('Requirement deleted');
     expect(get).toHaveBeenCalledTimes(2);
@@ -464,7 +466,7 @@ describe('FilePage', () => {
   it('keeps another selected requirement after a delete', async () => {
     await render();
     await select('Art. 5(1)');
-    await askToDelete('Art. 6');
+    await askToDelete('Art. 5(2)');
 
     await confirmDelete();
 
@@ -481,11 +483,11 @@ describe('FilePage', () => {
   });
 
   it('shows the server message and reloads when the server says the requirement has children', async () => {
-    const detail = `Requirement ${art6.id} has child requirements. Delete them first.`;
+    const detail = `Requirement ${art52.id} has child requirements. Delete them first.`;
     remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail } })));
     await render();
-    get.mockReturnValue(dashboardOf({ ...lex, requirements: [art5, { ...art6, children: [requirement('Art. 6(1)')] }] }));
-    await askToDelete('Art. 6');
+    get.mockReturnValue(dashboardOf({ ...lex, requirements: [{ ...art5, children: [art51, { ...art52, children: [requirement('Art. 5(2)(a)')] }] }, art6] }));
+    await askToDelete('Art. 5(2)');
 
     await confirmDelete();
 
@@ -498,14 +500,14 @@ describe('FilePage', () => {
   it('falls back to default messages for delete errors', async () => {
     await render();
     const cases: [number, string][] = [
-      [409, 'This requirement has child requirements. Delete them first.'],
+      [409, 'This requirement has child requirements or mapped controls. Remove them first.'],
       [400, 'The requirement could not be deleted.'],
       [404, 'This requirement no longer exists. The list has been refreshed.'],
       [502, 'The requirement could not be deleted. Try again later.'],
     ];
     for (const [status, message] of cases) {
       remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: {} })));
-      await askToDelete('Art. 6');
+      await askToDelete('Art. 5(2)');
       await confirmDelete();
       expect(text('requirement-delete-error')).toBe(message);
     }
@@ -516,14 +518,14 @@ describe('FilePage', () => {
   it('closes the delete dialog on cancel without deleting and clears the error next time', async () => {
     remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
     await render();
-    await askToDelete('Art. 6');
+    await askToDelete('Art. 5(2)');
     await confirmDelete();
 
     page.querySelector<HTMLButtonElement>('[data-testid="cancel-requirement-delete"]')!.click();
     await settle();
     expect(dialog('delete-dialog').open).toBe(false);
 
-    await askToDelete('Art. 6');
+    await askToDelete('Art. 5(2)');
     expect(page.querySelector('[data-testid="requirement-delete-error"]')).toBeNull();
     expect(remove).toHaveBeenCalledTimes(1);
   });
@@ -678,8 +680,8 @@ describe('FilePage', () => {
 
   it('empties the panel when the selected requirement is deleted', async () => {
     await render();
-    await select('Art. 6');
-    await askToDelete('Art. 6');
+    await select('Art. 5(2)');
+    await askToDelete('Art. 5(2)');
 
     await confirmDelete();
 
@@ -784,5 +786,107 @@ describe('FilePage', () => {
       await settle();
       expect(fileDialog().open).toBe(false);
     });
+  });
+
+  describe('editing a requirement', () => {
+    async function openEdit(ref: string): Promise<void> {
+      page.querySelector<HTMLButtonElement>(`[data-testid="edit-${ref}"]`)!.click();
+      await settle();
+    }
+
+    async function submitForm(): Promise<void> {
+      page.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    it('opens the requirement form prefilled, without the parent', async () => {
+      await render();
+
+      await openEdit('Art. 5(1)');
+
+      expect(dialog('create-dialog').open).toBe(true);
+      expect(page.querySelector('#requirement-create-title')?.textContent?.trim()).toBe('Edit requirement');
+      expect(page.querySelector<HTMLInputElement>('#requirement-provision')!.value).toBe('Art. 5(1)');
+      expect(page.querySelector<HTMLInputElement>('#requirement-heading')!.value).toBe('Heading Art. 5(1)');
+      expect(dialog('create-dialog').querySelector('select')).toBeNull();
+      expect(document.activeElement).toBe(page.querySelector('#requirement-provision'));
+    });
+
+    it('saves the provision, heading and text, confirms and reloads', async () => {
+      await render();
+      get.mockReturnValue(dashboardOf({ ...lex, requirements: [{ ...art5, children: [{ ...art51, heading: null }, art52] }, art6] }));
+      await openEdit('Art. 5(1)');
+      type('heading', '');
+      type('text', 'New text');
+
+      await submitForm();
+
+      expect(update).toHaveBeenCalledWith(art51.id, { provisionRef: 'Art. 5(1)', heading: null, text: 'New text' });
+      expect(create).not.toHaveBeenCalled();
+      expect(dialog('create-dialog').open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Requirement saved');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows a duplicate provision and the field errors in the form', async () => {
+      const detail = "Provision 'Art. 6' already exists in file";
+      update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { detail } })));
+      update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { provisionRef: 'must not be blank' } } })));
+      await render();
+      await openEdit('Art. 5(1)');
+
+      await submitForm();
+      expect(text('create-error')).toBe(detail);
+
+      await submitForm();
+      expect(text('provisionRef-error')).toBe('must not be blank');
+      expect(text('create-error')).toBe('Check the highlighted fields.');
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('explains and reloads when the requirement no longer exists', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, error: {} })));
+      await render();
+      await openEdit('Art. 5(1)');
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('This requirement no longer exists. The list has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains other save failures', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openEdit('Art. 5(1)');
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('The requirement could not be saved. Try again later.');
+    });
+
+    it('opens an empty New requirement form under the selection after an edit', async () => {
+      await render();
+      await select('Art. 6');
+      await openEdit('Art. 5(1)');
+      page.querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+
+      await openCreate();
+
+      expect(page.querySelector('#requirement-create-title')?.textContent?.trim()).toBe('New requirement');
+      expect(page.querySelector<HTMLInputElement>('#requirement-provision')!.value).toBe('');
+      expect(page.querySelector<HTMLSelectElement>('#requirement-parent')!.value).toBe(art6.id);
+    });
+  });
+
+  it('explains before deleting that a requirement with mapped controls cannot be deleted yet', async () => {
+    await render();
+
+    await askToDelete('Art. 6');
+
+    expect(text('requirement-delete-mapped')).toBe('It has 1 mapped control. Remove it first, then delete this requirement.');
+    expect(page.querySelector('[data-testid="confirm-requirement-delete"]')).toBeNull();
+    expect(remove).not.toHaveBeenCalled();
   });
 });

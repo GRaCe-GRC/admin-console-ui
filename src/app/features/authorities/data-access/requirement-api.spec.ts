@@ -59,6 +59,30 @@ describe('RequirementApi', () => {
     expect(status).toBe(409);
   });
 
+  it('puts the provision, heading and text, sending cleared fields as null, and completes on 204', () => {
+    let completed = false;
+    const update = { provisionRef: 'Art. 5(2)', heading: null, text: null };
+    api.update(id, update).subscribe({ complete: () => (completed = true) });
+
+    const call = http.expectOne(`/api/dashboard/requirements/${id}`);
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.body).toEqual(update);
+    call.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+
+  it('passes update errors to the caller', () => {
+    let status: number | undefined;
+    api.update(id, { provisionRef: 'Art. 5(1)', heading: null, text: null }).subscribe({ error: (error) => (status = error.status) });
+
+    http
+      .expectOne(`/api/dashboard/requirements/${id}`)
+      .flush({ status: 409, detail: "Provision 'Art. 5(1)' already exists in file" }, { status: 409, statusText: 'Conflict' });
+
+    expect(status).toBe(409);
+  });
+
   it('deletes the requirement and completes on 204', () => {
     let completed = false;
     api.delete(id).subscribe({ complete: () => (completed = true) });

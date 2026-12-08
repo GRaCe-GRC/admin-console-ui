@@ -104,7 +104,7 @@ Each file's title links to its page.
 - The requirements as a tree (`role="tree"`): provision, heading, text (two lines at most) and
   the number of mapped controls. The top level starts expanded; the chevron expands and collapses
   a node. Keyboard: up and down move, right expands or moves into the children, left collapses or
-  moves to the parent, Home and End, Enter or Space selects, Delete asks to delete. Selecting a
+  moves to the parent, Home and End, Enter or Space selects, `e` edits, Delete asks to delete. Selecting a
   requirement highlights it
 - `Unmapped only` shows the lowest-level provisions without a mapped control and their ancestors,
   all expanded; when there are none: "Every provision in this file has a mapped control."
@@ -113,9 +113,14 @@ Each file's title links to its page.
   with the file's id. The new requirement is selected and its parent expanded. Field errors (`400`)
   are shown next to the fields; a duplicate provision (`409`) or a parent in another file (`400`)
   shows the server's message
+- The pencil on each node opens the form as **Edit requirement**, prefilled with the provision,
+  heading and text (the file and the parent cannot change, so the parent is not shown) →
+  `PUT /api/dashboard/requirements/{id}`, toast `Requirement saved`; a cleared heading or text is sent
+  as `null`. Field errors (`400`), a duplicate provision (`409`) and `404` are shown in the form
 - A delete confirmation (`DELETE /api/dashboard/requirements/{id}`) from the bin on each node. A
-  requirement that still has child requirements cannot be deleted: the dialog says so instead of
-  offering Delete, and a `409` from the server shows its message
+  requirement that still has child requirements or mapped controls cannot be deleted: the dialog
+  says so ("Remove them first") instead of offering Delete, and a `409` from the server shows its
+  message
 - Next to the tree, the mapped controls of the selected requirement: control reference, title
   (a link to `/controls/<id>`), rationale or "No rationale recorded", and a button that removes the
   mapping (`DELETE /api/dashboard/mappings/{id}`)
@@ -194,11 +199,11 @@ src/
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
-        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, Create/UpdateFileRequest, CreateRequirementRequest, CreateMappingRequest
+        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, Create/UpdateFileRequest, Create/UpdateRequirementRequest, CreateMappingRequest
         │   ├── data-access/authority-api.ts    POST, PUT and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST, PUT and DELETE /api/dashboard/frameworks
         │   ├── data-access/file-api.ts         POST, PUT and DELETE /api/dashboard/files
-        │   ├── data-access/requirement-api.ts  POST and DELETE /api/dashboard/requirements
+        │   ├── data-access/requirement-api.ts  POST, PUT and DELETE /api/dashboard/requirements
         │   ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
         │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
@@ -214,9 +219,9 @@ src/
         │       ├── file-table/                 presentational: the files of a framework, edit and delete actions
         │       ├── file-delete-dialog/         presentational: the delete confirmation
         │       ├── file-form/                  presentational: the create and edit form and its validation
-        │       ├── requirement-tree/           presentational: the requirements tree, its keyboard and filter
+        │       ├── requirement-tree/           presentational: the requirements tree, its keyboard, filter, edit and delete
         │       ├── requirement-delete-dialog/  presentational: the delete confirmation
-        │       ├── requirement-form/           presentational: the create form, its parent choice and validation
+        │       ├── requirement-form/           presentational: the create and edit form, its parent choice and validation
         │       ├── mapped-controls-panel/      presentational: the mapped controls of a requirement
         │       ├── control-picker/             presentational: the searchable control picker with a rationale
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total

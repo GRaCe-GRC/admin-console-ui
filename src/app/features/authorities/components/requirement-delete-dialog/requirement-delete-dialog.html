@@ -2,7 +2,7 @@
   <div>
     <h2 id="requirement-delete-title">Delete requirement?</h2>
     @if (requirement()) {
-      @if (childCount() > 0) {
+      @if (blocked()) {
         <p data-testid="requirement-delete-text"><b>{{ label() }}</b></p>
       } @else {
         <p data-testid="requirement-delete-text"><b>{{ label() }}</b> will be removed from the regulatory database. This cannot be undone.</p>
@@ -20,12 +20,16 @@
   <p class="notice warn" data-testid="requirement-delete-blocked">{{ message }}</p>
 }
 
+@if (mappedMessage(); as message) {
+  <p class="notice warn" data-testid="requirement-delete-mapped">{{ message }}</p>
+}
+
 @if (error(); as message) {
   <p class="form-error" role="alert" data-testid="requirement-delete-error">{{ message }}</p>
 }
 
 <div class="foot">
-  @if (childCount() > 0) {
+  @if (blocked()) {
     <button class="btn" type="button" data-testid="cancel-requirement-delete" (click)="cancelled.emit()">Close</button>
   } @else {
     <button class="btn" type="button" data-testid="cancel-requirement-delete" (click)="cancelled.emit()">Cancel</button>

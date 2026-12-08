@@ -21,6 +21,8 @@ export class RequirementDeleteDialog {
     return requirement.heading ? `${requirement.provisionRef} ${requirement.heading}` : requirement.provisionRef;
   });
   protected readonly childCount = computed(() => this.requirement()?.children.length ?? 0);
+  protected readonly mappedCount = computed(() => this.requirement()?.mappedControls.length ?? 0);
+  protected readonly blocked = computed(() => this.childCount() > 0 || this.mappedCount() > 0);
   protected readonly blockedMessage = computed(() => {
     const count = this.childCount();
     if (count === 0) {
@@ -28,6 +30,14 @@ export class RequirementDeleteDialog {
     }
     const children = `${count} ${count === 1 ? 'child requirement' : 'child requirements'}`;
     return `It has ${children}. Delete ${count === 1 ? 'it' : 'them'} first, then delete this requirement.`;
+  });
+  protected readonly mappedMessage = computed(() => {
+    const count = this.mappedCount();
+    if (count === 0) {
+      return null;
+    }
+    const controls = `${count} ${count === 1 ? 'mapped control' : 'mapped controls'}`;
+    return `It has ${controls}. Remove ${count === 1 ? 'it' : 'them'} first, then delete this requirement.`;
   });
 
   protected confirm(): void {
