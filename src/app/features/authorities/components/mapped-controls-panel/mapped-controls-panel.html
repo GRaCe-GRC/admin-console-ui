@@ -1,0 +1,64 @@
+@if (requirement(); as current) {
+  <section class="card" aria-labelledby="panel-title" data-testid="panel">
+    <div class="card-bar">
+      <div class="card-title" id="panel-title">
+        Mapped controls
+        <small data-testid="panel-count">{{ countLabel() }}</small>
+      </div>
+      <button class="btn" type="button" data-testid="map-open" (click)="mapControl.emit()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+        </svg>
+        Map control
+      </button>
+    </div>
+    <div class="panel-body">
+      <div data-testid="panel-requirement">
+        <span class="tag">{{ current.provisionRef }}</span>
+        @if (current.heading) {
+          &ngsp;<span class="req-title">{{ current.heading }}</span>
+        }
+      </div>
+      @if (current.text) {
+        <p class="req-text">{{ current.text }}</p>
+      }
+      @if (error(); as message) {
+        <p class="form-error" role="alert" data-testid="panel-error">{{ message }}</p>
+      }
+      @if (current.mappedControls.length > 0) {
+        <ul class="maps">
+          @for (mapping of current.mappedControls; track mapping.mappingId) {
+            <li class="map" [attr.data-testid]="'mapping-' + mapping.controlRef">
+              <span class="tag">{{ mapping.controlRef }}</span>
+              <div class="map-body">
+                <a class="t" [routerLink]="['/controls', mapping.controlId]">{{ mapping.title }}</a>
+                <span class="r" [class.none]="!mapping.rationale">{{ mapping.rationale || 'No rationale recorded' }}</span>
+              </div>
+              <button
+                class="icon-btn"
+                type="button"
+                title="Remove mapping"
+                [attr.aria-label]="'Remove ' + mapping.controlRef + ' from ' + current.provisionRef"
+                [attr.data-testid]="'unmap-' + mapping.controlRef"
+                [disabled]="removingId() === mapping.mappingId"
+                (click)="remove.emit(mapping)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hint" data-testid="no-mappings">No controls mapped to this requirement yet.</p>
+      }
+    </div>
+  </section>
+} @else {
+  <section class="card" data-testid="panel-empty">
+    <div class="panel-body">
+      <p class="hint">Select a requirement to see and map its controls.</p>
+    </div>
+  </section>
+}

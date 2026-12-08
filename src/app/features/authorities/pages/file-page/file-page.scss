@@ -204,6 +204,19 @@
   }
 }
 
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 560px) {
   .page-head h1 {
     font-size: 1.4rem;

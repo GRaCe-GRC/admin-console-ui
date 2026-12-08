@@ -2,32 +2,48 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DashboardRequirement } from '../../../../core/dashboard/dashboard';
+import { DashboardMappedControl, DashboardRequirement } from '../../../../core/dashboard/dashboard';
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { ControlPick, ControlPicker } from '../../components/control-picker/control-picker';
 import { CoverageBar } from '../../components/coverage-bar/coverage-bar';
+import { MappedControlsPanel } from '../../components/mapped-controls-panel/mapped-controls-panel';
 import { RequirementDeleteDialog } from '../../components/requirement-delete-dialog/requirement-delete-dialog';
 import { RequirementForm } from '../../components/requirement-form/requirement-form';
 import { RequirementTree } from '../../components/requirement-tree/requirement-tree';
+import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
 import { requirementCount } from '../../models/file';
+import { allControls } from '../../models/mapping';
 import { CreateRequirementRequest, requirementOptions } from '../../models/requirement';
 
 @Component({
   selector: 'app-file-page',
-  imports: [CoverageBar, DatePipe, RequirementDeleteDialog, RequirementForm, RequirementTree, RouterLink],
+  imports: [
+    ControlPicker,
+    CoverageBar,
+    DatePipe,
+    MappedControlsPanel,
+    RequirementDeleteDialog,
+    RequirementForm,
+    RequirementTree,
+    RouterLink,
+  ],
   templateUrl: './file-page.html',
   styleUrl: './file-page.scss',
 })
 export class FilePage implements OnInit {
   private readonly api = inject(RequirementApi);
+  private readonly mappingApi = inject(MappingApi);
   private readonly store = inject(DashboardStore);
   private readonly notifications = inject(Notifications);
   private readonly tree = viewChild(RequirementTree);
   private readonly requirementForm = viewChild(RequirementForm);
   private readonly createDialog = viewChild<ElementRef<HTMLDialogElement>>('createDialog');
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
+  private readonly mapDialog = viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
+  private readonly picker = viewChild(ControlPicker);
 
   readonly id = input.required<string>();
 
@@ -58,6 +74,15 @@ export class FilePage implements OnInit {
   });
   protected readonly unmappedOnly = signal(false);
   protected readonly selectedId = signal<string | null>(null);
+  protected readonly selected = computed(
+    () => this.options().find((option) => option.requirement.id === this.selectedId())?.requirement ?? null,
+  );
+  protected readonly selectedLabel = computed(() => {
+    const requirement = this.selected();
+    return requirement ? [requirement.provisionRef, requirement.heading].filter(Boolean).join(' ') : '';
+  });
+  protected readonly controls = computed(() => allControls(this.store.dashboard()));
+  protected readonly mappedIds = computed(() => this.selected()?.mappedControls.map((mapping) => mapping.controlId) ?? []);
   protected readonly allMapped = computed(() => this.requirements().every((requirement) => this.isCovered(requirement)));
 
   protected readonly submitting = signal(false);
@@ -70,6 +95,10 @@ export class FilePage implements OnInit {
   });
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
+  protected readonly mapping = signal(false);
+  protected readonly mapError = signal<string | null>(null);
+  protected readonly removingId = signal<string | null>(null);
+  protected readonly removeError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.store.load();
@@ -80,7 +109,73 @@ export class FilePage implements OnInit {
   }
 
   protected select(requirement: DashboardRequirement): void {
+    if (this.selectedId() !== requirement.id) {
+      this.removeError.set(null);
+    }
     this.selectedId.set(requirement.id);
+  }
+
+  protected openMap(): void {
+    this.mapError.set(null);
+    this.picker()?.reset();
+    this.mapDialog()?.nativeElement.showModal();
+    this.picker()?.focus();
+  }
+
+  protected closeMap(): void {
+    this.mapDialog()?.nativeElement.close();
+  }
+
+  protected map(pick: ControlPick): void {
+    const requirement = this.selected();
+    if (!requirement) {
+      return;
+    }
+    this.mapping.set(true);
+    this.mapError.set(null);
+    this.mappingApi.create({ requirementId: requirement.id, ...pick }).subscribe({
+      next: () => {
+        this.mapping.set(false);
+        this.closeMap();
+        this.notifications.show('Control mapped');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.mapping.set(false);
+        if (error.status === 409) {
+          this.mapError.set(detailOf(error) ?? 'This control is already mapped to the requirement.');
+          this.store.reload();
+        } else if (error.status === 404) {
+          this.mapError.set(detailOf(error) ?? 'The requirement or the control no longer exists.');
+          this.store.reload();
+        } else if (error.status === 400) {
+          this.mapError.set(detailOf(error) ?? 'The control could not be mapped.');
+        } else {
+          this.mapError.set('The control could not be mapped. Try again later.');
+        }
+      },
+    });
+  }
+
+  protected unmap(mapping: DashboardMappedControl): void {
+    this.removingId.set(mapping.mappingId);
+    this.removeError.set(null);
+    this.mappingApi.delete(mapping.mappingId).subscribe({
+      next: () => {
+        this.removingId.set(null);
+        this.notifications.show('Mapping removed');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.removingId.set(null);
+        if (error.status === 404) {
+          this.removeError.set('This mapping no longer exists. The list has been refreshed.');
+          this.store.reload();
+        } else {
+          this.removeError.set('The mapping could not be removed. Try again later.');
+        }
+      },
+    });
   }
 
   protected openCreate(): void {
