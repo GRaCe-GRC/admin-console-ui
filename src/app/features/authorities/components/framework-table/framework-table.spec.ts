@@ -82,6 +82,18 @@ describe('FrameworkTable', () => {
     expect(cells(0)[3].textContent?.trim()).toBe('No provisions yet');
   });
 
+  it('emits the framework to edit from its edit button', () => {
+    render([dora]);
+    const edited: DashboardFramework[] = [];
+    fixture.componentInstance.edit.subscribe((framework) => edited.push(framework));
+
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="edit-7a6b5c4d"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Edit Digital Operational Resilience Act');
+    button.click();
+
+    expect(edited).toEqual([dora]);
+  });
+
   it('emits the framework to remove from its delete button', () => {
     render([dora]);
     const removed: DashboardFramework[] = [];

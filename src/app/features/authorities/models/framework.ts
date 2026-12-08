@@ -4,3 +4,10 @@ export interface CreateFrameworkRequest {
   shortName: string | null;
   citation: string | null;
 }
+
+export interface UpdateFrameworkRequest {
+  name: string;
+  shortName: string | null;
+  citation: string | null;
+  enabled: boolean;
+}

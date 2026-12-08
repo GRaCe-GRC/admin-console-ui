@@ -43,6 +43,10 @@ shared [Angular CI workflow](https://github.com/GRaCe-GRC/.github/blob/main/.git
   message.
 - A delete confirmation. An authority that still has frameworks cannot be deleted: the dialog says
   so instead of offering Delete, and a `409` from the server shows its message.
+- An edit (pencil) button on each row opens the same form as **Edit authority**, prefilled, with an
+  `Enabled` switch → `PUT /api/dashboard/authorities/{id}` (name, jurisdiction, enabled), toast
+  `Authority saved`. Field errors (`400`) and a duplicate name (`409`) are shown in the form; an
+  authority that no longer exists (`404`) is explained and the list reloaded.
 
 Each authority's name links to its page.
 
@@ -60,6 +64,11 @@ Each authority's name links to its page.
 - A delete confirmation (`DELETE /api/dashboard/frameworks/{id}`). A framework that still has files
   cannot be deleted: the dialog says so instead of offering Delete, and a `409` from the server
   shows its message
+- Edit (pencil) buttons next to the authority's title and on each framework row open the create
+  forms in edit mode, prefilled, with an `Enabled` switch → `PUT /api/dashboard/authorities/{id}`
+  (name, jurisdiction, enabled) or `PUT /api/dashboard/frameworks/{id}` (name, short name, citation,
+  enabled; a cleared short name or citation is sent as `null`). Field errors (`400`), duplicates
+  (`409`) and `404` are shown in the form, as when creating; the status pills update after the reload
 - An unknown id shows "Authority not found" with a link back to the authorities
 
 Each framework's name links to its page.
@@ -180,9 +189,9 @@ src/
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
-        │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest, CreateFileRequest, CreateRequirementRequest, CreateMappingRequest
-        │   ├── data-access/authority-api.ts    POST and DELETE /api/dashboard/authorities
-        │   ├── data-access/framework-api.ts    POST and DELETE /api/dashboard/frameworks
+        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, CreateFileRequest, CreateRequirementRequest, CreateMappingRequest
+        │   ├── data-access/authority-api.ts    POST, PUT and DELETE /api/dashboard/authorities
+        │   ├── data-access/framework-api.ts    POST, PUT and DELETE /api/dashboard/frameworks
         │   ├── data-access/file-api.ts         POST and DELETE /api/dashboard/files
         │   ├── data-access/requirement-api.ts  POST and DELETE /api/dashboard/requirements
         │   ├── data-access/mapping-api.ts      POST and DELETE /api/dashboard/mappings
@@ -191,12 +200,12 @@ src/
         │   ├── pages/framework-page/           page: breadcrumb, summary, files, create and delete dialogs
         │   ├── pages/file-page/                page: breadcrumb, summary, requirements tree, mapped controls, dialogs
         │   └── components/
-        │       ├── authority-table/            presentational: the table, a link and a delete action per row
+        │       ├── authority-table/            presentational: the table, a link, edit and delete actions per row
         │       ├── authority-delete-dialog/    presentational: the delete confirmation
-        │       ├── authority-form/             presentational: the create form and its validation
+        │       ├── authority-form/             presentational: the create and edit form and its validation
         │       ├── framework-table/            presentational: the frameworks of an authority
         │       ├── framework-delete-dialog/    presentational: the delete confirmation
-        │       ├── framework-form/             presentational: the create form and its validation
+        │       ├── framework-form/             presentational: the create and edit form and its validation
         │       ├── file-table/                 presentational: the files of a framework
         │       ├── file-delete-dialog/         presentational: the delete confirmation
         │       ├── file-form/                  presentational: the create form and its validation

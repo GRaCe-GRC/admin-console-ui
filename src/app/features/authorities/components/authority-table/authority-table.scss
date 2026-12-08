@@ -143,6 +143,7 @@ tbody tr {
 
 .actions {
   text-align: right;
+  white-space: nowrap;
 }
 
 .icon-btn {
@@ -168,5 +169,11 @@ tbody tr {
   svg {
     width: 17px;
     height: 17px;
+  }
+
+  &.edit:hover {
+    color: var(--link);
+    background: var(--select);
+    border-color: var(--select);
   }
 }

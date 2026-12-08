@@ -12,6 +12,7 @@ import { CoverageBar } from '../coverage-bar/coverage-bar';
 })
 export class FrameworkTable {
   readonly frameworks = input.required<DashboardFramework[]>();
+  readonly edit = output<DashboardFramework>();
   readonly remove = output<DashboardFramework>();
 
   protected shortId(framework: DashboardFramework): string {

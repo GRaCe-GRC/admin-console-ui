@@ -38,6 +38,19 @@ describe('FrameworkApi', () => {
     expect(completed).toBe(true);
   });
 
+  it('puts every field of the framework, sending cleared fields as null, and completes on 204', () => {
+    let completed = false;
+    const update = { name: 'Digital Operational Resilience Act', shortName: null, citation: null, enabled: false };
+    api.update(id, update).subscribe({ complete: () => (completed = true) });
+
+    const call = http.expectOne(`/api/dashboard/frameworks/${id}`);
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.body).toEqual(update);
+    call.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+
   it('passes a duplicate name to the caller', () => {
     let status: number | undefined;
     api.create(request).subscribe({ error: (error) => (status = error.status) });

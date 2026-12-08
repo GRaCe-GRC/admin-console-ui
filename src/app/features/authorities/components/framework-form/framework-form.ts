@@ -1,6 +1,6 @@
-import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, input, output, untracked, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CreateFrameworkRequest } from '../../models/framework';
+import { CreateFrameworkRequest, UpdateFrameworkRequest } from '../../models/framework';
 
 type FrameworkField = 'name' | 'shortName' | 'citation';
 
@@ -12,21 +12,29 @@ type FrameworkField = 'name' | 'shortName' | 'citation';
 })
 export class FrameworkForm {
   readonly authorityName = input('');
+  readonly current = input<UpdateFrameworkRequest | null>(null);
   readonly submitting = input(false);
   readonly serverErrors = input<Record<string, string> | null>(null);
   readonly formError = input<string | null>(null);
   readonly create = output<Omit<CreateFrameworkRequest, 'authorityId'>>();
+  readonly save = output<UpdateFrameworkRequest>();
   readonly cancelled = output<void>();
 
+  protected readonly editing = computed(() => this.current() !== null);
   private readonly nameInput = viewChild.required<ElementRef<HTMLInputElement>>('nameInput');
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(255)] }),
     shortName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(255)] }),
     citation: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(255)] }),
+    enabled: new FormControl(true, { nonNullable: true }),
   });
 
   constructor() {
+    effect(() => {
+      const current = this.current();
+      untracked(() => this.fill(current));
+    });
     effect(() => {
       for (const [field, message] of Object.entries(this.serverErrors() ?? {})) {
         const control = this.form.get(field);
@@ -37,7 +45,7 @@ export class FrameworkForm {
   }
 
   reset(): void {
-    this.form.reset();
+    this.fill(this.current());
   }
 
   focus(): void {
@@ -49,8 +57,13 @@ export class FrameworkForm {
       this.form.markAllAsTouched();
       return;
     }
-    const { name, shortName, citation } = this.form.getRawValue();
-    this.create.emit({ name: name.trim(), shortName: shortName.trim() || null, citation: citation.trim() || null });
+    const { name, shortName, citation, enabled } = this.form.getRawValue();
+    const values = { name: name.trim(), shortName: shortName.trim() || null, citation: citation.trim() || null };
+    if (this.editing()) {
+      this.save.emit({ ...values, enabled });
+    } else {
+      this.create.emit(values);
+    }
   }
 
   protected fieldError(field: FrameworkField): string | null {
@@ -68,5 +81,14 @@ export class FrameworkForm {
       return 'Use at most 255 characters.';
     }
     return null;
+  }
+
+  private fill(current: UpdateFrameworkRequest | null): void {
+    this.form.reset({
+      name: current?.name ?? '',
+      shortName: current?.shortName ?? '',
+      citation: current?.citation ?? '',
+      enabled: current?.enabled ?? true,
+    });
   }
 }

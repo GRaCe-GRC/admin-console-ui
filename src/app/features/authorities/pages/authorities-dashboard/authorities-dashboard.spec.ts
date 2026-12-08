@@ -7,7 +7,7 @@ import { Dashboard, DashboardAuthority, DashboardFramework } from '../../../../c
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { AuthorityApi } from '../../data-access/authority-api';
-import { CreateAuthorityRequest } from '../../models/authority';
+import { CreateAuthorityRequest, UpdateAuthorityRequest } from '../../models/authority';
 import { AuthoritiesDashboard } from './authorities-dashboard';
 
 describe('AuthoritiesDashboard', () => {
@@ -46,6 +46,7 @@ describe('AuthoritiesDashboard', () => {
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let create: ReturnType<typeof vi.fn<(request: CreateAuthorityRequest) => Observable<void>>>;
+  let update: ReturnType<typeof vi.fn<(id: string, request: UpdateAuthorityRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let fixture: ComponentFixture<AuthoritiesDashboard>;
@@ -91,6 +92,7 @@ describe('AuthoritiesDashboard', () => {
   beforeEach(() => {
     get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf(eba, fca));
     create = vi.fn<(request: CreateAuthorityRequest) => Observable<void>>(() => of(undefined));
+    update = vi.fn<(id: string, request: UpdateAuthorityRequest) => Observable<void>>(() => of(undefined));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
     TestBed.configureTestingModule({
@@ -98,7 +100,7 @@ describe('AuthoritiesDashboard', () => {
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
-        { provide: AuthorityApi, useValue: { create, delete: remove } },
+        { provide: AuthorityApi, useValue: { create, update, delete: remove } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -370,5 +372,106 @@ describe('AuthoritiesDashboard', () => {
     await render();
 
     expect(text('load-error')).toBe('The authorities could not be loaded. Try again later.');
+  });
+
+  describe('editing an authority', () => {
+    async function openEditFca(): Promise<void> {
+      page.querySelector<HTMLButtonElement>('[data-testid="edit-9b1d2c3e"]')!.click();
+      await settle();
+    }
+
+    async function submitForm(): Promise<void> {
+      page.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    it('opens the form prefilled with the authority and its status', async () => {
+      await render();
+
+      await openEditFca();
+
+      expect(dialog().open).toBe(true);
+      expect(page.querySelector('#create-title')?.textContent?.trim()).toBe('Edit authority');
+      expect(page.querySelector<HTMLInputElement>('#authority-name')!.value).toBe('FCA');
+      expect(page.querySelector<HTMLInputElement>('#authority-jurisdiction')!.value).toBe('UK');
+      expect(page.querySelector<HTMLInputElement>('[data-testid="enabled"]')!.checked).toBe(false);
+      expect(document.activeElement).toBe(page.querySelector('#authority-name'));
+    });
+
+    it('saves every field, closes the dialog, confirms and reloads the status', async () => {
+      await render();
+      get.mockReturnValue(dashboardOf(eba, { ...fca, name: 'Financial Conduct Authority', enabled: true }));
+      await openEditFca();
+      type('name', 'Financial Conduct Authority');
+      page.querySelector<HTMLInputElement>('[data-testid="enabled"]')!.click();
+
+      await submitForm();
+
+      expect(update).toHaveBeenCalledWith(fca.id, { name: 'Financial Conduct Authority', jurisdiction: 'UK', enabled: true });
+      expect(create).not.toHaveBeenCalled();
+      expect(dialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Authority saved');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(text('enabled-count')).toBe('2 enabled');
+    });
+
+    it('shows the server message for a duplicate name in the form', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: "An authority named 'EBA' already exists" } })));
+      await render();
+      await openEditFca();
+
+      await submitForm();
+
+      expect(dialog().open).toBe(true);
+      expect(text('create-error')).toBe("An authority named 'EBA' already exists");
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('shows the field errors the server returns', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { name: 'must not be blank' } } })));
+      await render();
+      await openEditFca();
+
+      await submitForm();
+
+      expect(text('name-error')).toBe('must not be blank');
+      expect(text('create-error')).toBe('Check the highlighted fields.');
+    });
+
+    it('explains and reloads when the authority no longer exists', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await openEditFca();
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('This authority no longer exists. The list has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains other save failures', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openEditFca();
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('The authority could not be saved. Try again later.');
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens an empty New authority form after an edit', async () => {
+      await render();
+      await openEditFca();
+      page.querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+
+      page.querySelector<HTMLButtonElement>('[data-testid="add"]')!.click();
+      await settle();
+
+      expect(page.querySelector('#create-title')?.textContent?.trim()).toBe('New authority');
+      expect(page.querySelector<HTMLInputElement>('#authority-name')!.value).toBe('');
+      expect(page.querySelector('[data-testid="enabled"]')).toBeNull();
+    });
   });
 });

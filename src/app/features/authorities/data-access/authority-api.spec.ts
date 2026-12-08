@@ -31,6 +31,29 @@ describe('AuthorityApi', () => {
     expect(completed).toBe(true);
   });
 
+  it('puts every field of the authority and completes on 204', () => {
+    let completed = false;
+    api.update(id, { name: 'EBA', jurisdiction: 'EU', enabled: false }).subscribe({ complete: () => (completed = true) });
+
+    const request = http.expectOne(`/api/dashboard/authorities/${id}`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ name: 'EBA', jurisdiction: 'EU', enabled: false });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+
+  it('passes update errors to the caller', () => {
+    let status: number | undefined;
+    api.update(id, { name: 'EBA', jurisdiction: 'EU', enabled: true }).subscribe({ error: (error) => (status = error.status) });
+
+    http
+      .expectOne(`/api/dashboard/authorities/${id}`)
+      .flush({ status: 409, detail: 'An authority named EBA already exists' }, { status: 409, statusText: 'Conflict' });
+
+    expect(status).toBe(409);
+  });
+
   it('deletes the authority and completes on 204', () => {
     let completed = false;
     api.delete(id).subscribe({ complete: () => (completed = true) });

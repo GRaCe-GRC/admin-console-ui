@@ -6,8 +6,10 @@ import { polyfillDialog } from '../../../../../testing/dialog';
 import { Dashboard, DashboardAuthority, DashboardFile, DashboardFramework } from '../../../../core/dashboard/dashboard';
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { AuthorityApi } from '../../data-access/authority-api';
 import { FrameworkApi } from '../../data-access/framework-api';
-import { CreateFrameworkRequest } from '../../models/framework';
+import { UpdateAuthorityRequest } from '../../models/authority';
+import { CreateFrameworkRequest, UpdateFrameworkRequest } from '../../models/framework';
 import { AuthorityPage } from './authority-page';
 
 describe('AuthorityPage', () => {
@@ -57,6 +59,8 @@ describe('AuthorityPage', () => {
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let create: ReturnType<typeof vi.fn<(request: CreateFrameworkRequest) => Observable<void>>>;
+  let update: ReturnType<typeof vi.fn<(id: string, request: UpdateFrameworkRequest) => Observable<void>>>;
+  let updateAuthority: ReturnType<typeof vi.fn<(id: string, request: UpdateAuthorityRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let fixture: ComponentFixture<AuthorityPage>;
@@ -115,6 +119,8 @@ describe('AuthorityPage', () => {
   beforeEach(() => {
     get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf(eba));
     create = vi.fn<(request: CreateFrameworkRequest) => Observable<void>>(() => of(undefined));
+    update = vi.fn<(id: string, request: UpdateFrameworkRequest) => Observable<void>>(() => of(undefined));
+    updateAuthority = vi.fn<(id: string, request: UpdateAuthorityRequest) => Observable<void>>(() => of(undefined));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
     TestBed.configureTestingModule({
@@ -122,7 +128,8 @@ describe('AuthorityPage', () => {
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
-        { provide: FrameworkApi, useValue: { create, delete: remove } },
+        { provide: FrameworkApi, useValue: { create, update, delete: remove } },
+        { provide: AuthorityApi, useValue: { update: updateAuthority } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -395,5 +402,192 @@ describe('AuthorityPage', () => {
     await askToDelete(mica);
     expect(page.querySelector('[data-testid="framework-delete-error"]')).toBeNull();
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  describe('editing the authority', () => {
+    function authorityDialog(): HTMLDialogElement {
+      return dialog('authority-dialog');
+    }
+
+    async function openAuthorityEdit(): Promise<void> {
+      page.querySelector<HTMLButtonElement>('[data-testid="edit-authority"]')!.click();
+      await settle();
+    }
+
+    async function submitAuthority(): Promise<void> {
+      authorityDialog().querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    function authorityError(): string | undefined {
+      return authorityDialog().querySelector('[data-testid="create-error"]')?.textContent?.trim();
+    }
+
+    it('opens the authority form prefilled from the page header', async () => {
+      await render();
+      const button = page.querySelector<HTMLButtonElement>('[data-testid="edit-authority"]')!;
+      expect(button.getAttribute('aria-label')).toBe('Edit European Banking Authority');
+
+      await openAuthorityEdit();
+
+      expect(authorityDialog().open).toBe(true);
+      expect(authorityDialog().querySelector('#create-title')?.textContent?.trim()).toBe('Edit authority');
+      expect(authorityDialog().querySelector<HTMLInputElement>('#authority-name')!.value).toBe('European Banking Authority');
+      expect(authorityDialog().querySelector<HTMLInputElement>('[data-testid="enabled"]')!.checked).toBe(true);
+      expect(document.activeElement).toBe(authorityDialog().querySelector('#authority-name'));
+    });
+
+    it('saves the authority, confirms and shows the new status after the reload', async () => {
+      await render();
+      get.mockReturnValue(dashboardOf({ ...eba, enabled: false }));
+      await openAuthorityEdit();
+      authorityDialog().querySelector<HTMLInputElement>('[data-testid="enabled"]')!.click();
+
+      await submitAuthority();
+
+      expect(updateAuthority).toHaveBeenCalledWith(eba.id, { name: 'European Banking Authority', jurisdiction: 'EU', enabled: false });
+      expect(authorityDialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Authority saved');
+      expect(page.querySelector('.summary .pill')?.textContent?.trim()).toBe('Disabled');
+    });
+
+    it('shows the field errors and a duplicate name in the form', async () => {
+      updateAuthority.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { jurisdiction: 'must not be blank' } } })));
+      updateAuthority.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: {} })));
+      await render();
+      await openAuthorityEdit();
+
+      await submitAuthority();
+      expect(authorityDialog().querySelector('[data-testid="jurisdiction-error"]')?.textContent?.trim()).toBe('must not be blank');
+      expect(authorityError()).toBe('Check the highlighted fields.');
+
+      const jurisdiction = authorityDialog().querySelector<HTMLInputElement>('#authority-jurisdiction')!;
+      jurisdiction.value = 'EU';
+      jurisdiction.dispatchEvent(new Event('input'));
+      await submitAuthority();
+      expect(authorityError()).toBe('An authority with this name already exists.');
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('explains and reloads when the authority no longer exists', async () => {
+      updateAuthority.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await openAuthorityEdit();
+
+      await submitAuthority();
+
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(authorityError()).toBe('This authority no longer exists. The page has been refreshed.');
+    });
+
+    it('explains other save failures', async () => {
+      updateAuthority.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openAuthorityEdit();
+
+      await submitAuthority();
+
+      expect(authorityError()).toBe('The authority could not be saved. Try again later.');
+    });
+
+    it('closes on cancel', async () => {
+      await render();
+      await openAuthorityEdit();
+
+      authorityDialog().querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+
+      expect(authorityDialog().open).toBe(false);
+      expect(updateAuthority).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('editing a framework', () => {
+    async function openEdit(framework: DashboardFramework): Promise<void> {
+      page.querySelector<HTMLButtonElement>(`[data-testid="edit-${framework.id.slice(0, 8)}"]`)!.click();
+      await settle();
+    }
+
+    async function submitForm(): Promise<void> {
+      dialog('create-dialog').querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    it('opens the framework form prefilled with the framework and its status', async () => {
+      await render();
+
+      await openEdit(dora);
+
+      expect(dialog('create-dialog').open).toBe(true);
+      expect(page.querySelector('#framework-create-title')?.textContent?.trim()).toBe('Edit framework');
+      expect(page.querySelector<HTMLInputElement>('#framework-name')!.value).toBe('Digital Operational Resilience Act');
+      expect(page.querySelector<HTMLInputElement>('#framework-citation')!.value).toBe('Regulation (EU) 2022/2554');
+      expect(dialog('create-dialog').querySelector<HTMLInputElement>('[data-testid="enabled"]')!.checked).toBe(true);
+    });
+
+    it('saves every field with cleared ones as null, confirms and shows the new status after the reload', async () => {
+      await render();
+      get.mockReturnValue(dashboardOf({ ...eba, frameworks: [{ ...dora, citation: null, enabled: false }, mica] }));
+      await openEdit(dora);
+      type('citation', '');
+      dialog('create-dialog').querySelector<HTMLInputElement>('[data-testid="enabled"]')!.click();
+
+      await submitForm();
+
+      expect(update).toHaveBeenCalledWith(dora.id, { name: 'Digital Operational Resilience Act', shortName: 'DORA', citation: null, enabled: false });
+      expect(create).not.toHaveBeenCalled();
+      expect(dialog('create-dialog').open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Framework saved');
+      expect(page.querySelector('tbody .pill')?.textContent?.trim()).toBe('Disabled');
+    });
+
+    it('shows a duplicate name and the field errors in the form', async () => {
+      const detail = `A framework named 'MiCA' already exists for authority ${eba.id}`;
+      update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { detail } })));
+      update.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { name: 'must not be blank' } } })));
+      await render();
+      await openEdit(dora);
+
+      await submitForm();
+      expect(text('create-error')).toBe(detail);
+
+      await submitForm();
+      expect(text('name-error')).toBe('must not be blank');
+      expect(text('create-error')).toBe('Check the highlighted fields.');
+    });
+
+    it('explains and reloads when the framework no longer exists', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await openEdit(dora);
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('This framework no longer exists. The list has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains other save failures', async () => {
+      update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openEdit(dora);
+
+      await submitForm();
+
+      expect(text('create-error')).toBe('The framework could not be saved. Try again later.');
+    });
+
+    it('opens an empty New framework form after an edit', async () => {
+      await render();
+      await openEdit(dora);
+      page.querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+
+      page.querySelector<HTMLButtonElement>('[data-testid="add"]')!.click();
+      await settle();
+
+      expect(page.querySelector('#framework-create-title')?.textContent?.trim()).toBe('New framework');
+      expect(page.querySelector<HTMLInputElement>('#framework-name')!.value).toBe('');
+    });
   });
 });

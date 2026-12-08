@@ -8,7 +8,7 @@ import { AuthorityDeleteDialog } from '../../components/authority-delete-dialog/
 import { AuthorityForm } from '../../components/authority-form/authority-form';
 import { AuthorityTable } from '../../components/authority-table/authority-table';
 import { AuthorityApi } from '../../data-access/authority-api';
-import { CreateAuthorityRequest } from '../../models/authority';
+import { CreateAuthorityRequest, UpdateAuthorityRequest } from '../../models/authority';
 
 @Component({
   selector: 'app-authorities-dashboard',
@@ -27,6 +27,7 @@ export class AuthoritiesDashboard implements OnInit {
   protected readonly authorities = this.store.authorities;
   protected readonly loading = computed(() => this.store.loading() && this.store.dashboard() === null);
   protected readonly loadError = computed(() => (this.store.loadFailed() ? 'The authorities could not be loaded. Try again later.' : null));
+  protected readonly editing = signal<DashboardAuthority | null>(null);
   protected readonly submitting = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly serverErrors = signal<Record<string, string> | null>(null);
@@ -49,6 +50,7 @@ export class AuthoritiesDashboard implements OnInit {
   }
 
   protected openCreate(): void {
+    this.editing.set(null);
     this.clearCreateErrors();
     this.authorityForm().reset();
     this.createDialog().nativeElement.showModal();
@@ -73,6 +75,40 @@ export class AuthoritiesDashboard implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.submitting.set(false);
         this.showServerError(error);
+      },
+    });
+  }
+
+  protected openEdit(authority: DashboardAuthority): void {
+    this.editing.set(authority);
+    this.clearCreateErrors();
+    this.authorityForm().reset();
+    this.createDialog().nativeElement.showModal();
+    this.authorityForm().focus();
+  }
+
+  protected save(request: UpdateAuthorityRequest): void {
+    const authority = this.editing();
+    if (!authority) {
+      return;
+    }
+    this.submitting.set(true);
+    this.clearCreateErrors();
+    this.api.update(authority.id, request).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.closeCreate();
+        this.notifications.show('Authority saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (error.status === 404) {
+          this.createError.set('This authority no longer exists. The list has been refreshed.');
+          this.store.reload();
+        } else {
+          this.showServerError(error);
+        }
       },
     });
   }
@@ -126,7 +162,7 @@ export class AuthoritiesDashboard implements OnInit {
     } else if (error.status === 409) {
       this.createError.set(detailOf(error) ?? 'An authority with this name already exists.');
     } else {
-      this.createError.set('The authority could not be created. Try again later.');
+      this.createError.set(`The authority could not be ${this.editing() ? 'saved' : 'created'}. Try again later.`);
     }
   }
 }

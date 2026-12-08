@@ -12,6 +12,7 @@ import { DashboardAuthority } from '../../../../core/dashboard/dashboard';
 export class AuthorityTable {
   readonly authorities = input.required<DashboardAuthority[]>();
   readonly loading = input(false);
+  readonly edit = output<DashboardAuthority>();
   readonly remove = output<DashboardAuthority>();
 
   protected shortId(authority: DashboardAuthority): string {

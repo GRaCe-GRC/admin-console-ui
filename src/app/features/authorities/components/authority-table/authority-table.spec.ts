@@ -97,6 +97,18 @@ describe('AuthorityTable', () => {
     expect(created.querySelector('small')?.textContent?.trim()).toBe('23:30 UTC');
   });
 
+  it('emits the authority to edit from its edit button', () => {
+    render([eba]);
+    const edited: DashboardAuthority[] = [];
+    fixture.componentInstance.edit.subscribe((authority) => edited.push(authority));
+
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="edit-3f2c1a9e"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Edit European Banking Authority');
+    button.click();
+
+    expect(edited).toEqual([eba]);
+  });
+
   it('emits the authority to remove from its delete button', () => {
     render([eba]);
     const removed: DashboardAuthority[] = [];
