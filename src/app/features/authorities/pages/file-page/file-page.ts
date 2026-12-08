@@ -10,6 +10,7 @@ import { ControlPick, ControlPicker } from '../../components/control-picker/cont
 import { CoverageBar } from '../../components/coverage-bar/coverage-bar';
 import { FileForm } from '../../components/file-form/file-form';
 import { MappedControlsPanel } from '../../components/mapped-controls-panel/mapped-controls-panel';
+import { RationaleForm } from '../../components/rationale-form/rationale-form';
 import { RequirementDeleteDialog } from '../../components/requirement-delete-dialog/requirement-delete-dialog';
 import { RequirementForm } from '../../components/requirement-form/requirement-form';
 import { RequirementTree } from '../../components/requirement-tree/requirement-tree';
@@ -17,7 +18,7 @@ import { FileApi } from '../../data-access/file-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
 import { UpdateFileRequest, requirementCount } from '../../models/file';
-import { allControls } from '../../models/mapping';
+import { UpdateMappingRequest, allControls } from '../../models/mapping';
 import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions } from '../../models/requirement';
 
 @Component({
@@ -28,6 +29,7 @@ import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions 
     DatePipe,
     FileForm,
     MappedControlsPanel,
+    RationaleForm,
     RequirementDeleteDialog,
     RequirementForm,
     RequirementTree,
@@ -48,6 +50,8 @@ export class FilePage implements OnInit {
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
   private readonly mapDialog = viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
   private readonly picker = viewChild(ControlPicker);
+  private readonly rationaleForm = viewChild(RationaleForm);
+  private readonly rationaleDialog = viewChild<ElementRef<HTMLDialogElement>>('rationaleDialog');
   private readonly fileForm = viewChild(FileForm);
   private readonly fileDialog = viewChild<ElementRef<HTMLDialogElement>>('fileDialog');
 
@@ -111,6 +115,10 @@ export class FilePage implements OnInit {
   protected readonly mapError = signal<string | null>(null);
   protected readonly removingId = signal<string | null>(null);
   protected readonly removeError = signal<string | null>(null);
+  protected readonly editingMapping = signal<DashboardMappedControl | null>(null);
+  protected readonly rationaleSubmitting = signal(false);
+  protected readonly rationaleError = signal<string | null>(null);
+  protected readonly rationaleServerErrors = signal<Record<string, string> | null>(null);
 
   ngOnInit(): void {
     this.store.load();
@@ -236,6 +244,52 @@ export class FilePage implements OnInit {
           this.store.reload();
         } else {
           this.removeError.set('The mapping could not be removed. Try again later.');
+        }
+      },
+    });
+  }
+
+  protected openRationale(mapping: DashboardMappedControl): void {
+    this.editingMapping.set(mapping);
+    this.rationaleError.set(null);
+    this.rationaleServerErrors.set(null);
+    this.rationaleForm()?.reset();
+    this.rationaleDialog()?.nativeElement.showModal();
+    this.rationaleForm()?.focus();
+  }
+
+  protected closeRationale(): void {
+    this.rationaleDialog()?.nativeElement.close();
+  }
+
+  protected saveRationale(request: UpdateMappingRequest): void {
+    const mapping = this.editingMapping();
+    if (!mapping) {
+      return;
+    }
+    this.rationaleSubmitting.set(true);
+    this.rationaleError.set(null);
+    this.rationaleServerErrors.set(null);
+    this.mappingApi.update(mapping.mappingId, request).subscribe({
+      next: () => {
+        this.rationaleSubmitting.set(false);
+        this.closeRationale();
+        this.notifications.show('Rationale saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.rationaleSubmitting.set(false);
+        const fieldErrors = fieldErrorsOf(error);
+        if (fieldErrors) {
+          this.rationaleServerErrors.set(fieldErrors);
+          this.rationaleError.set('Check the highlighted fields.');
+        } else if (error.status === 404) {
+          this.rationaleError.set('This mapping no longer exists. The list has been refreshed.');
+          this.store.reload();
+        } else if (error.status === 400 || error.status === 409) {
+          this.rationaleError.set(detailOf(error) ?? 'The rationale could not be saved.');
+        } else {
+          this.rationaleError.set('The rationale could not be saved. Try again later.');
         }
       },
     });

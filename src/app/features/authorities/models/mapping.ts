@@ -6,6 +6,10 @@ export interface CreateMappingRequest {
   rationale: string | null;
 }
 
+export interface UpdateMappingRequest {
+  rationale: string | null;
+}
+
 export function allControls(dashboard: Dashboard | null): DashboardControl[] {
   if (!dashboard) {
     return [];

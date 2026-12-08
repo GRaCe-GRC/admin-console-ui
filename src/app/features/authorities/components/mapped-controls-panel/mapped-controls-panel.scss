@@ -96,7 +96,7 @@
 
 .map {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 10px;
   align-items: center;
   padding: 10px 12px;
@@ -149,6 +149,12 @@
     color: var(--danger);
     background: var(--danger-bg);
     border-color: var(--danger-bg);
+  }
+
+  &.edit:hover {
+    color: var(--link);
+    background: var(--select);
+    border-color: var(--select);
   }
 
   &:disabled {

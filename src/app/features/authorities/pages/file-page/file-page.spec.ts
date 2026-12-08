@@ -18,7 +18,7 @@ import { FileApi } from '../../data-access/file-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
 import { UpdateFileRequest } from '../../models/file';
-import { CreateMappingRequest } from '../../models/mapping';
+import { CreateMappingRequest, UpdateMappingRequest } from '../../models/mapping';
 import { CreateRequirementRequest, UpdateRequirementRequest } from '../../models/requirement';
 import { FilePage } from './file-page';
 
@@ -102,6 +102,7 @@ describe('FilePage', () => {
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let createMapping: ReturnType<typeof vi.fn<(request: CreateMappingRequest) => Observable<void>>>;
   let removeMapping: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
+  let updateMapping: ReturnType<typeof vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>>;
   let updateFile: ReturnType<typeof vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>>;
   let fixture: ComponentFixture<FilePage>;
   let page: HTMLElement;
@@ -180,6 +181,7 @@ describe('FilePage', () => {
     show = vi.fn<(text: string) => void>();
     createMapping = vi.fn<(request: CreateMappingRequest) => Observable<void>>(() => of(undefined));
     removeMapping = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+    updateMapping = vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>(() => of(undefined));
     updateFile = vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [FilePage],
@@ -187,7 +189,7 @@ describe('FilePage', () => {
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
         { provide: RequirementApi, useValue: { create, update, delete: remove } },
-        { provide: MappingApi, useValue: { create: createMapping, delete: removeMapping } },
+        { provide: MappingApi, useValue: { create: createMapping, update: updateMapping, delete: removeMapping } },
         { provide: FileApi, useValue: { update: updateFile } },
         { provide: Notifications, useValue: { show } },
       ],
@@ -888,5 +890,105 @@ describe('FilePage', () => {
     expect(text('requirement-delete-mapped')).toBe('It has 1 mapped control. Remove it first, then delete this requirement.');
     expect(page.querySelector('[data-testid="confirm-requirement-delete"]')).toBeNull();
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  describe('editing a rationale', () => {
+    function rationaleDialog(): HTMLDialogElement {
+      return dialog('rationale-dialog');
+    }
+
+    async function openRationale(): Promise<void> {
+      await select('Art. 5(1)');
+      page.querySelector<HTMLButtonElement>('[data-testid="edit-mapping-AC-2"]')!.click();
+      await settle();
+    }
+
+    function typeRationale(value: string): void {
+      const textarea = rationaleDialog().querySelector<HTMLTextAreaElement>('#mapping-rationale')!;
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+    }
+
+    async function submitRationale(): Promise<void> {
+      rationaleDialog().querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    function rationaleError(): string | undefined {
+      return rationaleDialog().querySelector('[data-testid="rationale-form-error"]')?.textContent?.trim();
+    }
+
+    it('opens the rationale dialog for the mapping, prefilled', async () => {
+      await render();
+
+      await openRationale();
+
+      expect(rationaleDialog().open).toBe(true);
+      expect(text('rationale-sub')).toBe('Why AC-2 Account Management satisfies Art. 5(1) Heading Art. 5(1).');
+      expect(rationaleDialog().querySelector<HTMLTextAreaElement>('#mapping-rationale')!.value).toBe('');
+      expect(document.activeElement).toBe(rationaleDialog().querySelector('#mapping-rationale'));
+    });
+
+    it('saves the rationale, confirms and shows it after the reload', async () => {
+      await render();
+      get.mockReturnValue(dashboardOf({ ...lex, requirements: [{ ...art5, children: [{ ...art51, mappedControls: [{ ...mapping, rationale: 'Covers it' }] }, art52] }, art6] }));
+      await openRationale();
+      typeRationale(' Covers it ');
+
+      await submitRationale();
+
+      expect(updateMapping).toHaveBeenCalledWith(mapping.mappingId, { rationale: 'Covers it' });
+      expect(rationaleDialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Rationale saved');
+      expect(page.querySelector('[data-testid="mapping-AC-2"] .r')?.textContent?.trim()).toBe('Covers it');
+    });
+
+    it('clears the rationale with an empty field', async () => {
+      await render();
+      await openRationale();
+
+      await submitRationale();
+
+      expect(updateMapping).toHaveBeenCalledWith(mapping.mappingId, { rationale: null });
+    });
+
+    it('shows field errors and other bad requests in the dialog', async () => {
+      updateMapping.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { rationale: 'is too long' } } })));
+      updateMapping.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400, error: {} })));
+      await render();
+      await openRationale();
+
+      await submitRationale();
+      expect(rationaleDialog().querySelector('[data-testid="rationale-error"]')?.textContent?.trim()).toBe('is too long');
+      expect(rationaleError()).toBe('Check the highlighted fields.');
+
+      await submitRationale();
+      expect(rationaleError()).toBe('The rationale could not be saved.');
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('explains and reloads when the mapping no longer exists', async () => {
+      updateMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await openRationale();
+
+      await submitRationale();
+
+      expect(rationaleError()).toBe('This mapping no longer exists. The list has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains other failures and closes on cancel', async () => {
+      updateMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openRationale();
+
+      await submitRationale();
+      expect(rationaleError()).toBe('The rationale could not be saved. Try again later.');
+
+      rationaleDialog().querySelector<HTMLButtonElement>('[data-testid="rationale-cancel"]')!.click();
+      await settle();
+      expect(rationaleDialog().open).toBe(false);
+    });
   });
 });

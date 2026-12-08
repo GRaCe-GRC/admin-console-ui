@@ -114,6 +114,7 @@
         [removingId]="removingId()"
         [error]="removeError()"
         (mapControl)="openMap()"
+        (edit)="openRationale($event)"
         (remove)="unmap($event)"
       />
     </div>
@@ -152,6 +153,18 @@
         [formError]="fileError()"
         (save)="saveFile($event)"
         (cancelled)="closeFileEdit()"
+      />
+    </dialog>
+
+    <dialog #rationaleDialog class="dialog" aria-labelledby="rationale-title" data-testid="rationale-dialog">
+      <app-rationale-form
+        [current]="editingMapping()"
+        [requirementLabel]="selectedLabel()"
+        [submitting]="rationaleSubmitting()"
+        [serverErrors]="rationaleServerErrors()"
+        [formError]="rationaleError()"
+        (save)="saveRationale($event)"
+        (cancelled)="closeRationale()"
       />
     </dialog>
 

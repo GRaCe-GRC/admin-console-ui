@@ -106,6 +106,18 @@ describe('MappedControlsPanel', () => {
     expect(element.querySelector<HTMLButtonElement>('[data-testid="unmap-IA-2"]')!.disabled).toBe(true);
   });
 
+  it('emits the mapping to edit from its edit button', () => {
+    render(article);
+    const edited: DashboardMappedControl[] = [];
+    fixture.componentInstance.edit.subscribe((mapping) => edited.push(mapping));
+
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="edit-mapping-IA-2"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Edit the rationale of IA-2 for Art. 5(1)');
+    button.click();
+
+    expect(edited).toEqual([ia2]);
+  });
+
   it('shows an error', () => {
     render(article, { error: 'The mapping could not be removed. Try again later.' });
 
