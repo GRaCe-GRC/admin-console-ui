@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { DashboardFile, DashboardRequirement } from '../../../../core/dashboard/dashboard';
 import { FileTable } from './file-table';
 
@@ -28,6 +29,8 @@ describe('FileTable', () => {
   let fixture: ComponentFixture<FileTable>;
   let element: HTMLElement;
 
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
   function render(files: DashboardFile[]): void {
     fixture = TestBed.createComponent(FileTable);
     fixture.componentRef.setInput('files', files);
@@ -54,6 +57,14 @@ describe('FileTable', () => {
     expect(link.getAttribute('href')).toBe('https://eur-lex.europa.eu/eli/reg/2022/2554/oj');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener');
+  });
+
+  it('links the title to the file page', () => {
+    render([file]);
+
+    const link = element.querySelector<HTMLAnchorElement>('[data-testid="open-5e4d3c2b"]')!;
+    expect(link.tagName).toBe('A');
+    expect(link.getAttribute('href')).toBe('/files/5e4d3c2b-0000-4000-8000-000000000001');
   });
 
   it('counts one requirement in the singular', () => {

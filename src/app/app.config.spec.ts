@@ -7,9 +7,21 @@ import { AuthoritiesDashboard } from './features/authorities/pages/authorities-d
 import { AuthorityPage } from './features/authorities/pages/authority-page/authority-page';
 import { ControlLibraryPage } from './features/control-library/pages/control-library-page/control-library-page';
 import { ControlPage } from './features/control-library/pages/control-page/control-page';
+import { FilePage } from './features/authorities/pages/file-page/file-page';
 import { FrameworkPage } from './features/authorities/pages/framework-page/framework-page';
 
 describe('appConfig routes', () => {
+  const file = {
+    id: '5e4d3c2b-0000-4000-8000-000000000001',
+    title: 'DORA (EUR-Lex)',
+    sourceUrl: null,
+    versionLabel: null,
+    publicationDate: null,
+    createdAt: '2026-10-03T09:00:00Z',
+    createdBy: 'admin-console',
+    coverage: { mapped: 0, total: 0 },
+    requirements: [],
+  };
   const framework = {
     id: '7a6b5c4d-0000-4000-8000-000000000001',
     name: 'Digital Operational Resilience Act',
@@ -19,7 +31,7 @@ describe('appConfig routes', () => {
     createdAt: '2026-10-02T09:00:00Z',
     createdBy: 'admin-console',
     coverage: { mapped: 0, total: 0 },
-    files: [],
+    files: [file],
   };
   const authority = {
     id: '3f2c1a9e-7d4b-4e8a-9c1f-2b6d5e8a7c40',
@@ -105,5 +117,13 @@ describe('appConfig routes', () => {
     await harness.navigateByUrl(`/frameworks/${framework.id}`, FrameworkPage);
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Digital Operational Resilience Act');
+  });
+
+  it('opens the file page with the id from the URL', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl(`/files/${file.id}`, FilePage);
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('DORA (EUR-Lex)');
   });
 });

@@ -1,0 +1,97 @@
+<div class="page">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a routerLink="/authorities">Regulatory data</a>
+    <span aria-hidden="true">›</span>
+    @if (authority(); as owner) {
+      <a [routerLink]="['/authorities', owner.id]" data-testid="crumb-authority">{{ owner.name }}</a>
+      <span aria-hidden="true">›</span>
+    }
+    @if (framework(); as parent) {
+      <a [routerLink]="['/frameworks', parent.id]" data-testid="crumb-framework">{{ parent.name }}</a>
+      <span aria-hidden="true">›</span>
+    }
+    <b aria-current="page" data-testid="crumb-current">{{ file()?.title ?? 'File' }}</b>
+  </nav>
+
+  @if (loadError(); as message) {
+    <p class="load-error" role="alert" data-testid="load-error">{{ message }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state" data-testid="loading">Loading the file…</p>
+  } @else if (notFound()) {
+    <section class="card not-found" data-testid="not-found">
+      <h1>File not found</h1>
+      <p>There is no file with this id. It may have been deleted.</p>
+      <a class="btn" routerLink="/authorities">Back to authorities</a>
+    </section>
+  } @else if (file(); as current) {
+    <div class="page-head">
+      <div class="eyebrow">File</div>
+      <h1>{{ current.title }}</h1>
+    </div>
+
+    <dl class="summary" data-testid="summary">
+      <div>
+        <dt>Version</dt>
+        <dd>
+          @if (current.versionLabel) {
+            <span class="tag">{{ current.versionLabel }}</span>
+          } @else {
+            <span class="none">None</span>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Published</dt>
+        <dd>
+          @if (current.publicationDate) {
+            {{ current.publicationDate | date: 'dd MMM yyyy' }}
+          } @else {
+            <span class="none">Unknown</span>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Source</dt>
+        <dd>
+          @if (current.sourceUrl) {
+            <a class="source" [href]="current.sourceUrl" target="_blank" rel="noopener">Open the source</a>
+          } @else {
+            <span class="none">None</span>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Coverage</dt>
+        <dd><app-coverage-bar [coverage]="current.coverage" [big]="true" /></dd>
+      </div>
+    </dl>
+
+    <section class="card" aria-labelledby="requirements-title">
+      <div class="card-bar">
+        <div class="card-title" id="requirements-title">
+          Requirements
+          <small data-testid="count">{{ countLabel() }}</small>
+        </div>
+        <div class="bar-actions">
+          <button class="toggle" type="button" data-testid="unmapped" [attr.aria-pressed]="unmappedOnly()" (click)="toggleUnmapped()">
+            Unmapped only
+          </button>
+        </div>
+      </div>
+      @if (requirements().length === 0) {
+        <p class="state" data-testid="empty">This file has no requirements yet.</p>
+      } @else if (unmappedOnly() && allMapped()) {
+        <p class="state" data-testid="all-mapped">Every provision in this file has a mapped control.</p>
+      } @else {
+        <app-requirement-tree
+          [requirements]="requirements()"
+          [selectedId]="selectedId()"
+          [unmappedOnly]="unmappedOnly()"
+          (selected)="select($event)"
+        />
+      }
+    </section>
+  }
+</div>

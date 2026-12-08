@@ -5,7 +5,7 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
 > frameworks), a framework page at `/frameworks/<id>` (its files, with coverage; create and
-> delete files) and the control library at `/control-library` (groups and controls; create and delete them) with a
+> delete files), a file page at `/files/<id>` (its requirements as a tree) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
 > `GET /api/dashboard`.
 
@@ -80,6 +80,21 @@ Each framework's name links to its page.
   shows its message
 - An unknown id shows "Framework not found" with a link back to the authorities
 
+Each file's title links to its page.
+
+## File page
+`/files/<id>`:
+
+- Breadcrumb Regulatory data › the authority › the framework › the file, and a summary: version,
+  publication date, a link to the source and the coverage (a wide bar)
+- The requirements as a tree (`role="tree"`): provision, heading, text (two lines at most) and
+  the number of mapped controls. The top level starts expanded; the chevron expands and collapses
+  a node. Keyboard: up and down move, right expands or moves into the children, left collapses or
+  moves to the parent, Home and End, Enter or Space selects. Selecting a requirement highlights it
+- `Unmapped only` shows the lowest-level provisions without a mapped control and their ancestors,
+  all expanded; when there are none: "Every provision in this file has a mapped control."
+- An unknown id shows "File not found" with a link back to the authorities
+
 ## Control library
 `/control-library` (the header's **Control library** section; **Regulatory data** leads to the
 authorities):
@@ -149,7 +164,7 @@ src/
     │   └── notifications/                Notifications service and the toast that shows it
     └── features/
         ├── authorities/
-        │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks
+        │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
         │   ├── models/                         CreateAuthorityRequest, CreateFrameworkRequest, CreateFileRequest
         │   ├── data-access/authority-api.ts    POST and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST and DELETE /api/dashboard/frameworks
@@ -157,6 +172,7 @@ src/
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
         │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
         │   ├── pages/framework-page/           page: breadcrumb, summary, files, create and delete dialogs
+        │   ├── pages/file-page/                page: breadcrumb, summary, requirements tree, Unmapped only
         │   └── components/
         │       ├── authority-table/            presentational: the table, a link and a delete action per row
         │       ├── authority-delete-dialog/    presentational: the delete confirmation
@@ -167,6 +183,7 @@ src/
         │       ├── file-table/                 presentational: the files of a framework
         │       ├── file-delete-dialog/         presentational: the delete confirmation
         │       ├── file-form/                  presentational: the create form and its validation
+        │       ├── requirement-tree/           presentational: the requirements tree, its keyboard and filter
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
         └── control-library/
             ├── control-library.routes.ts       feature routes, lazy-loaded at /control-library ('' and ':groupId')

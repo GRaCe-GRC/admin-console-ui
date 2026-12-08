@@ -1,12 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DashboardFile } from '../../../../core/dashboard/dashboard';
 import { requirementCount } from '../../models/file';
 import { CoverageBar } from '../coverage-bar/coverage-bar';
 
 @Component({
   selector: 'app-file-table',
-  imports: [CoverageBar, DatePipe],
+  imports: [CoverageBar, DatePipe, RouterLink],
   templateUrl: './file-table.html',
   styleUrl: './file-table.scss',
 })
