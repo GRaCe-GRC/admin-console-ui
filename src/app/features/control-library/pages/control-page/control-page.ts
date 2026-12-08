@@ -6,17 +6,19 @@ import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { ControlForm } from '../../components/control-form/control-form';
+import { MappingRationaleForm } from '../../components/mapping-rationale-form/mapping-rationale-form';
 import { MappedRequirementTable } from '../../components/mapped-requirement-table/mapped-requirement-table';
 import { RequirementPick, RequirementPicker } from '../../components/requirement-picker/requirement-picker';
 import { ControlApi } from '../../data-access/control-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { UpdateControlRequest } from '../../models/control';
+import { UpdateMappingRequest } from '../../models/mapping';
 import { UNGROUPED, controlEntries, controlRows, groupRows, subtreeIds } from '../../models/control-tree';
 import { requirementOptions } from '../../models/requirement-option';
 
 @Component({
   selector: 'app-control-page',
-  imports: [ControlForm, MappedRequirementTable, RequirementPicker, RouterLink],
+  imports: [ControlForm, MappedRequirementTable, MappingRationaleForm, RequirementPicker, RouterLink],
   templateUrl: './control-page.html',
   styleUrl: './control-page.scss',
 })
@@ -29,6 +31,8 @@ export class ControlPage implements OnInit {
   private readonly mapDialog = viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
   private readonly editForm = viewChild(ControlForm);
   private readonly editDialog = viewChild<ElementRef<HTMLDialogElement>>('editDialog');
+  private readonly rationaleForm = viewChild(MappingRationaleForm);
+  private readonly rationaleDialog = viewChild<ElementRef<HTMLDialogElement>>('rationaleDialog');
 
   readonly id = input.required<string>();
 
@@ -67,6 +71,15 @@ export class ControlPage implements OnInit {
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
   protected readonly editFieldErrors = signal<Record<string, string> | null>(null);
+
+  protected readonly editingMapping = signal<DashboardMappedRequirement | null>(null);
+  protected readonly mappingLabel = computed(() => {
+    const mapping = this.editingMapping();
+    return mapping ? [mapping.provisionRef, mapping.heading, `(${mapping.frameworkName})`].filter(Boolean).join(' ') : '';
+  });
+  protected readonly savingRationale = signal(false);
+  protected readonly rationaleError = signal<string | null>(null);
+  protected readonly rationaleFieldErrors = signal<Record<string, string> | null>(null);
 
   protected readonly submitting = signal(false);
   protected readonly mapError = signal<string | null>(null);
@@ -166,6 +179,50 @@ export class ControlPage implements OnInit {
           this.mapError.set(detailOf(error) ?? 'The mapping is not valid.');
         } else {
           this.mapError.set('The mapping could not be created. Try again later.');
+        }
+      },
+    });
+  }
+
+  protected openRationale(mapping: DashboardMappedRequirement): void {
+    this.editingMapping.set(mapping);
+    this.rationaleError.set(null);
+    this.rationaleFieldErrors.set(null);
+    this.rationaleForm()?.reset();
+    this.rationaleDialog()?.nativeElement.showModal();
+    this.rationaleForm()?.focus();
+  }
+
+  protected closeRationale(): void {
+    this.rationaleDialog()?.nativeElement.close();
+  }
+
+  protected saveRationale(request: UpdateMappingRequest): void {
+    const mapping = this.editingMapping();
+    if (!mapping) {
+      return;
+    }
+    this.savingRationale.set(true);
+    this.rationaleError.set(null);
+    this.rationaleFieldErrors.set(null);
+    this.api.update(mapping.mappingId, request).subscribe({
+      next: () => {
+        this.savingRationale.set(false);
+        this.closeRationale();
+        this.notifications.show('Mapping saved');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.savingRationale.set(false);
+        const errors = fieldErrorsOf(error);
+        if (errors) {
+          this.rationaleFieldErrors.set(errors);
+          this.rationaleError.set('Check the highlighted fields.');
+        } else if (error.status === 404) {
+          this.rationaleError.set('This mapping no longer exists. The page has been refreshed.');
+          this.store.reload();
+        } else {
+          this.rationaleError.set('The rationale could not be saved. Try again later.');
         }
       },
     });

@@ -1,0 +1,41 @@
+<div class="band"></div>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <div>
+      <h2 id="mapping-rationale-title">Edit rationale</h2>
+      <p data-testid="mapping-rationale-sub">Why this control satisfies {{ requirementLabel() }}.</p>
+    </div>
+    <button class="close" type="button" aria-label="Close" data-testid="close" (click)="cancelled.emit()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="field" [class.invalid]="fieldError()">
+      <label for="mapping-rationale">Rationale <small>(optional)</small></label>
+      <textarea
+        #rationaleInput
+        id="mapping-rationale"
+        formControlName="rationale"
+        name="rationale"
+        placeholder="Why this control satisfies the requirement"
+        [attr.aria-invalid]="fieldError() ? true : null"
+        [attr.aria-describedby]="fieldError() ? 'mapping-rationale-error' : null"
+      ></textarea>
+      @if (fieldError(); as message) {
+        <span class="err" id="mapping-rationale-error" data-testid="rationale-error">{{ message }}</span>
+      }
+    </div>
+
+    @if (formError(); as message) {
+      <p class="form-error" role="alert" data-testid="rationale-form-error">{{ message }}</p>
+    }
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button" data-testid="cancel" (click)="cancelled.emit()">Cancel</button>
+    <button class="btn primary" type="submit" [disabled]="submitting()">Save</button>
+  </div>
+</form>

@@ -16,6 +16,7 @@ import { Notifications } from '../../../../core/notifications/notifications';
 import { ControlApi } from '../../data-access/control-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { UpdateControlRequest } from '../../models/control';
+import { UpdateMappingRequest } from '../../models/mapping';
 import { CreateMappingRequest } from '../../models/mapping';
 import { ControlPage } from './control-page';
 
@@ -111,6 +112,7 @@ describe('ControlPage', () => {
 
   let get: ReturnType<typeof vi.fn<() => Observable<Dashboard>>>;
   let create: ReturnType<typeof vi.fn<(request: CreateMappingRequest) => Observable<void>>>;
+  let updateMapping: ReturnType<typeof vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>>;
   let update: ReturnType<typeof vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
@@ -157,6 +159,7 @@ describe('ControlPage', () => {
     get = vi.fn<() => Observable<Dashboard>>(() => dashboardOf([ac]));
     create = vi.fn<(request: CreateMappingRequest) => Observable<void>>(() => of(undefined));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+    updateMapping = vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>(() => of(undefined));
     update = vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
     TestBed.configureTestingModule({
@@ -164,7 +167,7 @@ describe('ControlPage', () => {
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
-        { provide: MappingApi, useValue: { create, delete: remove } },
+        { provide: MappingApi, useValue: { create, update: updateMapping, delete: remove } },
         { provide: ControlApi, useValue: { update } },
         { provide: Notifications, useValue: { show } },
       ],
@@ -483,6 +486,122 @@ describe('ControlPage', () => {
 
       expect(editDialog().open).toBe(false);
       expect(update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('editing a rationale', () => {
+    function rationaleDialog(): HTMLDialogElement {
+      return page.querySelector<HTMLDialogElement>('[data-testid="rationale-dialog"]')!;
+    }
+
+    function textarea(): HTMLTextAreaElement {
+      return rationaleDialog().querySelector<HTMLTextAreaElement>('#mapping-rationale')!;
+    }
+
+    function type(value: string): void {
+      textarea().value = value;
+      textarea().dispatchEvent(new Event('input'));
+    }
+
+    async function submit(): Promise<void> {
+      rationaleDialog().querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    function formError(): string | undefined {
+      return rationaleDialog().querySelector('[data-testid="rationale-form-error"]')?.textContent?.trim();
+    }
+
+    beforeEach(() => {
+      get.mockReturnValue(
+        dashboardOf([{ ...ac, controls: [{ ...ac6, mappedRequirements: [{ ...mapped('m-1', 'r-51', 'Art. 5(1)', 'fw-dora'), rationale: 'Covers it.' }, mapped('m-2', 'r-9', 'Art. 9', 'fw-mica')] }] }]),
+      );
+    });
+
+    it('opens the dialog for the row with its rationale', async () => {
+      await render();
+
+      await click('edit-mapping-Art. 5(1)');
+
+      expect(rationaleDialog().open).toBe(true);
+      expect(text('mapping-rationale-sub')).toBe('Why this control satisfies Art. 5(1) Heading (fw-dora).');
+      expect(textarea().value).toBe('Covers it.');
+      expect(document.activeElement).toBe(textarea());
+    });
+
+    it('opens an empty rationale for a mapping without one', async () => {
+      await render();
+      await click('edit-mapping-Art. 5(1)');
+      type('Changed');
+      rationaleDialog().querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+      expect(rationaleDialog().open).toBe(false);
+
+      await click('edit-mapping-Art. 9');
+
+      expect(textarea().value).toBe('');
+    });
+
+    it('saves the rationale, closes the dialog, confirms and reloads', async () => {
+      await render();
+      await click('edit-mapping-Art. 9');
+      type('Access to systems is restricted.');
+
+      await submit();
+
+      expect(updateMapping).toHaveBeenCalledWith('m-2', { rationale: 'Access to systems is restricted.' });
+      expect(rationaleDialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Mapping saved');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('clears the rationale when it is emptied', async () => {
+      await render();
+      await click('edit-mapping-Art. 5(1)');
+      type('');
+
+      await submit();
+
+      expect(updateMapping).toHaveBeenCalledWith('m-1', { rationale: null });
+    });
+
+    it('explains a missing mapping and reloads, and other failures', async () => {
+      await render();
+      await click('edit-mapping-Art. 5(1)');
+
+      updateMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await submit();
+      expect(formError()).toBe('The rationale could not be saved. Try again later.');
+      expect(get).toHaveBeenCalledTimes(1);
+
+      updateMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await submit();
+      expect(rationaleDialog().open).toBe(true);
+      expect(formError()).toBe('This mapping no longer exists. The page has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('shows field errors next to the rationale', async () => {
+      updateMapping.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: { rationale: 'is too long' } } })));
+      await render();
+      await click('edit-mapping-Art. 5(1)');
+
+      await submit();
+
+      expect(text('rationale-error')).toBe('is too long');
+      expect(formError()).toBe('Check the highlighted fields.');
+    });
+
+    it('closes on cancel without saving', async () => {
+      await render();
+      await click('edit-mapping-Art. 5(1)');
+
+      rationaleDialog().querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click();
+      await settle();
+
+      expect(rationaleDialog().open).toBe(false);
+      expect(updateMapping).not.toHaveBeenCalled();
     });
   });
 });

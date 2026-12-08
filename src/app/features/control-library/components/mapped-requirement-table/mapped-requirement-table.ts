@@ -11,5 +11,6 @@ import { DashboardMappedRequirement } from '../../../../core/dashboard/dashboard
 export class MappedRequirementTable {
   readonly mappings = input.required<DashboardMappedRequirement[]>();
   readonly removing = input<string | null>(null);
+  readonly edit = output<DashboardMappedRequirement>();
   readonly remove = output<DashboardMappedRequirement>();
 }
