@@ -5,7 +5,7 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 > **Status:** authorities dashboard at `/authorities` (create and delete authorities) and an
 > authority page at `/authorities/<id>` (its frameworks, with coverage; create and delete
 > frameworks), a framework page at `/frameworks/<id>` (its files, with coverage; create and
-> delete files), a file page at `/files/<id>` (its requirements as a tree; create and delete requirements; map controls to them) and the control library at `/control-library` (groups and controls; create and delete them) with a
+> delete files), a file page at `/files/<id>` (its original PDF: upload and download; its requirements as a tree; create and delete requirements; map controls to them) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
 > `GET /api/dashboard`.
 
@@ -78,8 +78,10 @@ Each framework's name links to its page.
 
 - Breadcrumb Regulatory data › the authority › the framework, and a summary: short name, citation,
   status and the coverage across its files (a wide bar)
-- A table of its files: title and short id, version, publication date, number of requirements
-  (at every level), coverage, a link to the source (new tab) and delete
+- A table of its files: title and short id, version, publication date, the original's status
+  (and its size once stored), number of requirements (at every level), coverage, a link to the
+  source (new tab) and delete. A file awaiting its original has an upload button that opens the
+  same upload dialog as the file page
 - A form to create a file (title required, at most 255 characters; version, publication date and
   source URL optional; the source must start with `http://` or `https://`) →
   `POST /api/dashboard/files` with the framework's id. Field errors (`400`) are shown next to the
@@ -101,6 +103,15 @@ Each file's title links to its page.
 - Breadcrumb Regulatory data › the authority › the framework › the file, and a summary: version,
   publication date, a link to the source and the coverage (a wide bar). The pencil next to the
   title edits the file (the same form and `PUT` as on the framework page)
+- The original PDF: its status (`Awaiting content`, `Stored`, `Ingested` or `Unknown`), and once
+  stored its file name, size and stored date (UTC) with a Download link
+  (`GET /api/dashboard/files/{id}/content`, saved under the original file name)
+- While the file awaits its original, `Upload PDF` opens a dialog to choose a PDF. The browser
+  checks it first (a `.pdf` file, `application/pdf`, not empty, at most 50 MB) and says why a file
+  is refused; then `POST /api/dashboard/files/{id}/content` (multipart, one part `file`) with a
+  progress bar, toast `Original uploaded`. The server's problem details are shown in the dialog:
+  `400` (`errors.file` or the detail), `404` (the page reloads), `409` (the file already has other
+  content: create a new file for a new version; the page reloads), `413`, `415` and `502`
 - The requirements as a tree (`role="tree"`): provision, heading, text (two lines at most) and
   the number of mapped controls. The top level starts expanded; the chevron expands and collapses
   a node. Keyboard: up and down move, right expands or moves into the children, left collapses or
@@ -202,6 +213,7 @@ Code is grouped by feature. Each component has its own folder with `.ts`, `.html
 src/
 ├── styles.scss                   theme tokens (light and dark), base styles, buttons, dialogs
 ├── testing/dialog.ts             test-only polyfill for <dialog> (jsdom has no showModal)
+├── testing/file-input.ts         test-only helpers to choose a file in an <input type="file">
 └── app/
     ├── app.*                     shell: header, router outlet, notifications; providers, routes
     ├── core/
@@ -216,10 +228,10 @@ src/
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
-        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, Create/UpdateFileRequest, Create/UpdateRequirementRequest, Create/UpdateMappingRequest
+        │   ├── models/                         Create/UpdateAuthorityRequest, Create/UpdateFrameworkRequest, Create/UpdateFileRequest (and the upload checks, status labels and sizes), Create/UpdateRequirementRequest, Create/UpdateMappingRequest
         │   ├── data-access/authority-api.ts    POST, PUT and DELETE /api/dashboard/authorities
         │   ├── data-access/framework-api.ts    POST, PUT and DELETE /api/dashboard/frameworks
-        │   ├── data-access/file-api.ts         POST, PUT and DELETE /api/dashboard/files
+        │   ├── data-access/file-api.ts         POST, PUT and DELETE /api/dashboard/files; POST .../files/{id}/content (upload with progress)
         │   ├── data-access/requirement-api.ts  POST, PUT and DELETE /api/dashboard/requirements
         │   ├── data-access/mapping-api.ts      POST, PUT and DELETE /api/dashboard/mappings
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
@@ -233,9 +245,10 @@ src/
         │       ├── framework-table/            presentational: the frameworks of an authority
         │       ├── framework-delete-dialog/    presentational: the delete confirmation
         │       ├── framework-form/             presentational: the create and edit form and its validation
-        │       ├── file-table/                 presentational: the files of a framework, edit and delete actions
+        │       ├── file-table/                 presentational: the files of a framework, their original's status, upload, edit and delete actions
         │       ├── file-delete-dialog/         presentational: the delete confirmation
         │       ├── file-form/                  presentational: the create and edit form and its validation
+        │       ├── file-upload-dialog/         presentational: choose and check a PDF, upload progress and errors
         │       ├── requirement-tree/           presentational: the requirements tree, its keyboard, filter, edit and delete
         │       ├── requirement-delete-dialog/  presentational: the delete confirmation
         │       ├── requirement-form/           presentational: the create and edit form, its parent choice and validation
@@ -294,7 +307,8 @@ A release creates the `vX.Y.Z` tag, a GitHub Release with notes, and the image
 `linux/arm64`). The release build sets the version in `package.json` without committing it.
 
 The image serves the built app with nginx on port 80. Requests to `/api/` go to the admin
-console service; every other path returns the app, so routes work on reload.
+console service; every other path returns the app, so routes work on reload. Requests to `/api/`
+may be up to 51 MB (`client_max_body_size`), so a 50 MB PDF upload reaches the service.
 
 | Environment variable | Default |
 |---|---|

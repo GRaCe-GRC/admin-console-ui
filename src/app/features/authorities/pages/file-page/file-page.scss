@@ -121,6 +121,66 @@
   }
 }
 
+.original .status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn.small {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--ink);
+
+  &.primary {
+    color: #ffffff;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.warn {
+    color: var(--warn);
+    background: var(--warn-bg);
+  }
+
+  &.info {
+    color: var(--link);
+    background: var(--select);
+  }
+
+  &.ok {
+    color: var(--ok);
+    background: var(--ok-bg);
+  }
+
+  &.off {
+    color: var(--off);
+    background: var(--off-bg);
+  }
+}
+
 .tag {
   font-family: var(--font-mono);
   font-size: 0.76rem;

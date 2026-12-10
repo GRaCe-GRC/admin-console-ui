@@ -75,6 +75,47 @@
       </div>
     </dl>
 
+    <dl class="summary original" data-testid="original">
+      <div>
+        <dt>Original</dt>
+        <dd class="status">
+          @if (status(); as state) {
+            <span class="pill" [class]="state.tone" data-testid="status">{{ state.label }}</span>
+          }
+          @if (canUpload()) {
+            <button class="btn small primary" type="button" data-testid="upload" (click)="openUpload(current)">Upload PDF</button>
+          } @else if (downloadUrl(); as url) {
+            <a class="btn small" [href]="url" [attr.download]="current.originalFileName ?? ''" data-testid="download">Download</a>
+          }
+        </dd>
+      </div>
+      @if (sizeLabel(); as size) {
+        <div>
+          <dt>File name</dt>
+          <dd data-testid="original-name">{{ current.originalFileName ?? 'Unnamed' }}</dd>
+        </div>
+        <div>
+          <dt>Size</dt>
+          <dd data-testid="original-size">{{ size }}</dd>
+        </div>
+        <div>
+          <dt>Stored</dt>
+          <dd data-testid="original-stored">
+            @if (current.storedAt) {
+              {{ current.storedAt | date: 'dd MMM yyyy, HH:mm' : 'UTC' }} UTC
+            } @else {
+              <span class="none">Unknown</span>
+            }
+          </dd>
+        </div>
+      } @else if (canUpload()) {
+        <div>
+          <dt>Next step</dt>
+          <dd data-testid="original-hint">Upload the PDF of this file (at most 50 MB).</dd>
+        </div>
+      }
+    </dl>
+
     <div class="split">
       <section class="card" aria-labelledby="requirements-title">
         <div class="card-bar">
@@ -153,6 +194,17 @@
         [formError]="fileError()"
         (save)="saveFile($event)"
         (cancelled)="closeFileEdit()"
+      />
+    </dialog>
+
+    <dialog #uploadDialog class="dialog" aria-labelledby="file-upload-title" data-testid="upload-dialog" (cancel)="keepUploadOpen($event)">
+      <app-file-upload-dialog
+        [file]="uploadTarget()"
+        [uploading]="uploading()"
+        [progress]="uploadProgress()"
+        [error]="uploadError()"
+        (upload)="upload($event)"
+        (cancelled)="closeUpload()"
       />
     </dialog>
 

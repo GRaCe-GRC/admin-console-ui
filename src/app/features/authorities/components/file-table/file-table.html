@@ -8,6 +8,7 @@
           <th scope="col">File</th>
           <th scope="col">Version</th>
           <th scope="col">Published</th>
+          <th scope="col">Original</th>
           <th scope="col">Requirements</th>
           <th scope="col">Coverage</th>
           <th scope="col">Source</th>
@@ -27,6 +28,12 @@
               }
             </td>
             <td class="date">{{ file.publicationDate | date: 'dd MMM yyyy' }}</td>
+            <td [attr.data-testid]="'original-' + shortId(file)">
+              <span class="pill" [class]="statusTone(file)">{{ statusLabel(file) }}</span>
+              @if (sizeLabel(file); as size) {
+                <span class="size">{{ size }}</span>
+              }
+            </td>
             <td><span class="count-chip">{{ requirementsLabel(file) }}</span></td>
             <td><app-coverage-bar [coverage]="file.coverage" /></td>
             <td>
@@ -35,6 +42,20 @@
               }
             </td>
             <td class="actions">
+              @if (canUpload(file)) {
+                <button
+                  class="icon-btn edit"
+                  type="button"
+                  title="Upload PDF"
+                  [attr.aria-label]="'Upload the PDF of ' + file.title"
+                  [attr.data-testid]="'upload-' + shortId(file)"
+                  (click)="upload.emit(file)"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 15V4M7 9l5-5 5 5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+                  </svg>
+                </button>
+              }
               <button
                 class="icon-btn edit"
                 type="button"

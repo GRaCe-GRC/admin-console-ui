@@ -8,13 +8,14 @@ import { Notifications } from '../../../../core/notifications/notifications';
 import { CoverageBar } from '../../components/coverage-bar/coverage-bar';
 import { FileDeleteDialog } from '../../components/file-delete-dialog/file-delete-dialog';
 import { FileForm } from '../../components/file-form/file-form';
+import { FileUploadDialog } from '../../components/file-upload-dialog/file-upload-dialog';
 import { FileTable } from '../../components/file-table/file-table';
 import { FileApi } from '../../data-access/file-api';
-import { CreateFileRequest, UpdateFileRequest } from '../../models/file';
+import { CreateFileRequest, UpdateFileRequest, uploadErrorMessage } from '../../models/file';
 
 @Component({
   selector: 'app-framework-page',
-  imports: [CoverageBar, FileDeleteDialog, FileForm, FileTable, RouterLink],
+  imports: [CoverageBar, FileDeleteDialog, FileForm, FileTable, FileUploadDialog, RouterLink],
   templateUrl: './framework-page.html',
   styleUrl: './framework-page.scss',
 })
@@ -25,6 +26,8 @@ export class FrameworkPage implements OnInit {
   private readonly fileForm = viewChild(FileForm);
   private readonly createDialog = viewChild<ElementRef<HTMLDialogElement>>('createDialog');
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
+  private readonly uploadForm = viewChild(FileUploadDialog);
+  private readonly uploadDialog = viewChild<ElementRef<HTMLDialogElement>>('uploadDialog');
 
   readonly id = input.required<string>();
 
@@ -60,6 +63,10 @@ export class FrameworkPage implements OnInit {
   });
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
+  protected readonly uploadTarget = signal<DashboardFile | null>(null);
+  protected readonly uploading = signal(false);
+  protected readonly uploadProgress = signal<number | null>(null);
+  protected readonly uploadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.store.load();
@@ -155,6 +162,51 @@ export class FrameworkPage implements OnInit {
           this.store.reload();
         } else {
           this.deleteError.set('The file could not be deleted. Try again later.');
+        }
+      },
+    });
+  }
+
+  protected openUpload(file: DashboardFile): void {
+    this.uploadTarget.set(file);
+    this.uploadError.set(null);
+    this.uploadProgress.set(null);
+    this.uploadForm()?.reset();
+    this.uploadDialog()?.nativeElement.showModal();
+    this.uploadForm()?.focus();
+  }
+
+  protected closeUpload(): void {
+    this.uploadDialog()?.nativeElement.close();
+  }
+
+  protected keepUploadOpen(event: Event): void {
+    if (this.uploading()) {
+      event.preventDefault();
+    }
+  }
+
+  protected upload(content: File): void {
+    const file = this.uploadTarget();
+    if (!file) {
+      return;
+    }
+    this.uploading.set(true);
+    this.uploadProgress.set(0);
+    this.uploadError.set(null);
+    this.api.upload(file.id, content).subscribe({
+      next: (progress) => this.uploadProgress.set(progress),
+      complete: () => {
+        this.uploading.set(false);
+        this.closeUpload();
+        this.notifications.show('Original uploaded');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.uploading.set(false);
+        this.uploadError.set(uploadErrorMessage(error));
+        if (error.status === 404 || error.status === 409) {
+          this.store.reload();
         }
       },
     });

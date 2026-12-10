@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { polyfillDialog } from '../../../../../testing/dialog';
+import { chooseFile, fileOf } from '../../../../../testing/file-input';
 import { Dashboard, DashboardAuthority, DashboardFile, DashboardFramework, DashboardRequirement } from '../../../../core/dashboard/dashboard';
 import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
@@ -27,6 +28,11 @@ describe('FrameworkPage', () => {
     sourceUrl: 'https://eur-lex.europa.eu/eli/reg/2022/2554/oj',
     versionLabel: 'OJ L 333',
     publicationDate: '2022-12-27',
+    ingestionStatus: 'AWAITING_CONTENT',
+    contentType: null,
+    sizeBytes: null,
+    originalFileName: null,
+    storedAt: null,
     createdAt: '2026-10-03T09:00:00Z',
     createdBy: 'admin-console',
     coverage: { mapped: 1, total: 3 },
@@ -69,6 +75,7 @@ describe('FrameworkPage', () => {
   let create: ReturnType<typeof vi.fn<(request: CreateFileRequest) => Observable<void>>>;
   let update: ReturnType<typeof vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
+  let upload: ReturnType<typeof vi.fn<(id: string, file: File) => Observable<number>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
   let fixture: ComponentFixture<FrameworkPage>;
   let page: HTMLElement;
@@ -126,13 +133,14 @@ describe('FrameworkPage', () => {
     create = vi.fn<(request: CreateFileRequest) => Observable<void>>(() => of(undefined));
     update = vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>(() => of(undefined));
     remove = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+    upload = vi.fn<(id: string, file: File) => Observable<number>>(() => of(100));
     show = vi.fn<(text: string) => void>();
     TestBed.configureTestingModule({
       imports: [FrameworkPage],
       providers: [
         provideRouter([]),
         { provide: DashboardApi, useValue: { get } },
-        { provide: FileApi, useValue: { create, update, delete: remove } },
+        { provide: FileApi, useValue: { create, update, delete: remove, upload } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -508,6 +516,81 @@ describe('FrameworkPage', () => {
 
       expect(page.querySelector('#file-create-title')?.textContent?.trim()).toBe('New file');
       expect(page.querySelector<HTMLInputElement>('#file-title')!.value).toBe('');
+    });
+  });
+
+  describe('upload', () => {
+    async function openUpload(file: DashboardFile): Promise<void> {
+      page.querySelector<HTMLButtonElement>(`[data-testid="upload-${file.id.slice(0, 8)}"]`)!.click();
+      await settle();
+    }
+
+    async function uploadPdf(): Promise<File> {
+      const pdf = fileOf('dora.pdf', 'application/pdf');
+      chooseFile(dialog('upload-dialog').querySelector<HTMLInputElement>('[data-testid="upload-input"]')!, pdf);
+      await settle();
+      dialog('upload-dialog').querySelector<HTMLButtonElement>('[data-testid="upload-submit"]')!.click();
+      await settle();
+      return pdf;
+    }
+
+    it('uploads the PDF of a row awaiting its original, confirms and shows the new status', async () => {
+      await render();
+      await openUpload(draft);
+      expect(dialog('upload-dialog').open).toBe(true);
+      expect(text('upload-sub')).toContain('DORA draft');
+
+      get.mockReturnValue(dashboardOf({ ...dora, files: [lex, { ...draft, ingestionStatus: 'STORED', sizeBytes: 2048 }] }));
+      const pdf = await uploadPdf();
+
+      expect(upload).toHaveBeenCalledWith(draft.id, pdf);
+      expect(dialog('upload-dialog').open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Original uploaded');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(page.querySelector('[data-testid="upload-6f5e4d3c"]')).toBeNull();
+      const original = page.querySelector('[data-testid="original-6f5e4d3c"]')!;
+      expect(original.querySelector('.pill')?.textContent?.trim()).toBe('Stored');
+      expect(original.querySelector('.size')?.textContent?.trim()).toBe('2.0 KB');
+    });
+
+    it('shows the server error in the dialog and reloads after a conflict', async () => {
+      upload.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'File already has content.' } })));
+      await render();
+      await openUpload(lex);
+
+      await uploadPdf();
+
+      expect(text('upload-error')).toBe('File already has content.');
+      expect(dialog('upload-dialog').open).toBe(true);
+      expect(show).not.toHaveBeenCalled();
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the dialog open on Escape while uploading', async () => {
+      upload.mockReturnValue(new Subject<number>());
+      await render();
+      await openUpload(draft);
+      await uploadPdf();
+
+      const escape = new Event('cancel', { cancelable: true });
+      dialog('upload-dialog').dispatchEvent(escape);
+
+      expect(escape.defaultPrevented).toBe(true);
+      expect(text('upload-progress')).toBe('0%');
+    });
+
+    it('shows other failures without reloading and closes on cancel', async () => {
+      upload.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 415, error: { detail: 'Only PDF files are accepted.' } })));
+      await render();
+      await openUpload(lex);
+
+      await uploadPdf();
+      expect(text('upload-error')).toBe('Only PDF files are accepted.');
+      expect(get).toHaveBeenCalledTimes(1);
+
+      dialog('upload-dialog').querySelector<HTMLButtonElement>('[data-testid="upload-cancel"]')!.click();
+      await settle();
+      expect(dialog('upload-dialog').open).toBe(false);
     });
   });
 });

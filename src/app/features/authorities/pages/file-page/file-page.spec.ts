@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { polyfillDialog } from '../../../../../testing/dialog';
+import { chooseFile, fileOf } from '../../../../../testing/file-input';
 import {
   Dashboard,
   DashboardAuthority,
@@ -55,6 +56,11 @@ describe('FilePage', () => {
     sourceUrl: 'https://eur-lex.europa.eu/eli/reg/2022/2554/oj',
     versionLabel: 'OJ L 333',
     publicationDate: '2022-12-27',
+    ingestionStatus: 'AWAITING_CONTENT',
+    contentType: null,
+    sizeBytes: null,
+    originalFileName: null,
+    storedAt: null,
     createdAt: '2026-10-03T09:00:00Z',
     createdBy: 'admin-console',
     coverage: { mapped: 2, total: 3 },
@@ -104,6 +110,7 @@ describe('FilePage', () => {
   let removeMapping: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let updateMapping: ReturnType<typeof vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>>;
   let updateFile: ReturnType<typeof vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>>;
+  let uploadFile: ReturnType<typeof vi.fn<(id: string, file: File) => Observable<number>>>;
   let fixture: ComponentFixture<FilePage>;
   let page: HTMLElement;
 
@@ -183,6 +190,7 @@ describe('FilePage', () => {
     removeMapping = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     updateMapping = vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>(() => of(undefined));
     updateFile = vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>(() => of(undefined));
+    uploadFile = vi.fn<(id: string, file: File) => Observable<number>>(() => of(100));
     TestBed.configureTestingModule({
       imports: [FilePage],
       providers: [
@@ -190,7 +198,7 @@ describe('FilePage', () => {
         { provide: DashboardApi, useValue: { get } },
         { provide: RequirementApi, useValue: { create, update, delete: remove } },
         { provide: MappingApi, useValue: { create: createMapping, update: updateMapping, delete: removeMapping } },
-        { provide: FileApi, useValue: { update: updateFile } },
+        { provide: FileApi, useValue: { update: updateFile, upload: uploadFile } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -212,7 +220,7 @@ describe('FilePage', () => {
   it('shows the summary: version, publication date, source and coverage as a big bar', async () => {
     await render();
 
-    const items = Array.from(page.querySelectorAll('.summary > div')).map((item) => [
+    const items = Array.from(page.querySelectorAll('[data-testid="summary"] > div')).map((item) => [
       item.querySelector('dt')?.textContent?.trim(),
       item.querySelector('dd')?.textContent?.replace(/\s+/g, ' ').trim(),
     ]);
@@ -989,6 +997,204 @@ describe('FilePage', () => {
       rationaleDialog().querySelector<HTMLButtonElement>('[data-testid="rationale-cancel"]')!.click();
       await settle();
       expect(rationaleDialog().open).toBe(false);
+    });
+  });
+
+  describe('original', () => {
+    const stored: DashboardFile = {
+      ...lex,
+      ingestionStatus: 'STORED',
+      contentType: 'application/pdf',
+      sizeBytes: 1258291,
+      originalFileName: 'dora-oj-l-333.pdf',
+      storedAt: '2026-12-09T14:05:00Z',
+    };
+
+    function uploadDialog(): HTMLDialogElement {
+      return dialog('upload-dialog');
+    }
+
+    async function openUpload(): Promise<void> {
+      page.querySelector<HTMLButtonElement>('[data-testid="upload"]')!.click();
+      await settle();
+    }
+
+    async function uploadPdf(pdf = fileOf('dora.pdf', 'application/pdf')): Promise<File> {
+      chooseFile(uploadDialog().querySelector<HTMLInputElement>('[data-testid="upload-input"]')!, pdf);
+      await settle();
+      uploadDialog().querySelector<HTMLButtonElement>('[data-testid="upload-submit"]')!.click();
+      await settle();
+      return pdf;
+    }
+
+    function uploadError(): string | undefined {
+      return uploadDialog().querySelector('[data-testid="upload-error"]')?.textContent?.trim();
+    }
+
+    it('shows a file awaiting its original with an upload button and no download', async () => {
+      await render();
+
+      expect(text('status')).toBe('Awaiting content');
+      expect(page.querySelector('[data-testid="status"]')?.classList).toContain('warn');
+      expect(text('upload')).toBe('Upload PDF');
+      expect(text('original-hint')).toBe('Upload the PDF of this file (at most 50 MB).');
+      expect(page.querySelector('[data-testid="download"]')).toBeNull();
+      expect(page.querySelector('[data-testid="original-size"]')).toBeNull();
+    });
+
+    it('shows the stored original: status, name, size, stored date and a download link', async () => {
+      get.mockReturnValue(dashboardOf(stored));
+      await render();
+
+      expect(text('status')).toBe('Stored');
+      expect(page.querySelector('[data-testid="status"]')?.classList).toContain('info');
+      expect(text('original-name')).toBe('dora-oj-l-333.pdf');
+      expect(text('original-size')).toBe('1.2 MB');
+      expect(text('original-stored')).toBe('09 Dec 2026, 14:05 UTC');
+      expect(page.querySelector('[data-testid="upload"]')).toBeNull();
+      expect(page.querySelector('[data-testid="original-hint"]')).toBeNull();
+      const link = page.querySelector<HTMLAnchorElement>('[data-testid="download"]')!;
+      expect(link.tagName).toBe('A');
+      expect(link.textContent?.trim()).toBe('Download');
+      expect(link.getAttribute('href')).toBe(`/api/dashboard/files/${lex.id}/content`);
+      expect(link.getAttribute('download')).toBe('dora-oj-l-333.pdf');
+    });
+
+    it('shows an ingested original and says when the name and the stored date are missing', async () => {
+      get.mockReturnValue(dashboardOf({ ...stored, ingestionStatus: 'INGESTED', originalFileName: null, storedAt: null }));
+      await render();
+
+      expect(text('status')).toBe('Ingested');
+      expect(page.querySelector('[data-testid="status"]')?.classList).toContain('ok');
+      expect(text('original-name')).toBe('Unnamed');
+      expect(text('original-stored')).toBe('Unknown');
+      expect(page.querySelector('[data-testid="download"]')?.getAttribute('download')).toBe('');
+    });
+
+    it('shows an unknown status without upload or download', async () => {
+      get.mockReturnValue(dashboardOf({ ...lex, ingestionStatus: 'UNKNOWN' }));
+      await render();
+
+      expect(text('status')).toBe('Unknown');
+      expect(page.querySelector('[data-testid="status"]')?.classList).toContain('off');
+      expect(page.querySelector('[data-testid="upload"]')).toBeNull();
+      expect(page.querySelector('[data-testid="download"]')).toBeNull();
+    });
+
+    it('uploads the chosen PDF with progress, confirms and shows the stored original', async () => {
+      const progress = new Subject<number>();
+      uploadFile.mockReturnValue(progress);
+      await render();
+      await openUpload();
+      expect(uploadDialog().open).toBe(true);
+      expect(uploadDialog().querySelector('[data-testid="upload-sub"]')?.textContent).toContain('DORA (EUR-Lex)');
+      expect(document.activeElement).toBe(uploadDialog().querySelector('[data-testid="upload-input"]'));
+
+      const pdf = await uploadPdf();
+      expect(uploadFile).toHaveBeenCalledWith(lex.id, pdf);
+      progress.next(0);
+      progress.next(60);
+      await settle();
+      expect(uploadDialog().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('60');
+      expect(uploadDialog().querySelector<HTMLButtonElement>('[data-testid="upload-submit"]')!.disabled).toBe(true);
+
+      get.mockReturnValue(dashboardOf(stored));
+      progress.next(100);
+      progress.complete();
+      await settle();
+
+      expect(uploadDialog().open).toBe(false);
+      expect(show).toHaveBeenCalledWith('Original uploaded');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(text('status')).toBe('Stored');
+      expect(page.querySelector('[data-testid="download"]')).not.toBeNull();
+    });
+
+    it('keeps the dialog open on Escape while uploading, and not afterwards', async () => {
+      const progress = new Subject<number>();
+      uploadFile.mockReturnValue(progress);
+      await render();
+      await openUpload();
+      await uploadPdf();
+
+      const escape = new Event('cancel', { cancelable: true });
+      uploadDialog().dispatchEvent(escape);
+      expect(escape.defaultPrevented).toBe(true);
+
+      progress.error(new HttpErrorResponse({ status: 502 }));
+      await settle();
+      const later = new Event('cancel', { cancelable: true });
+      uploadDialog().dispatchEvent(later);
+      expect(later.defaultPrevented).toBe(false);
+    });
+
+    it('does not send a file that is not a PDF', async () => {
+      await render();
+      await openUpload();
+
+      chooseFile(uploadDialog().querySelector<HTMLInputElement>('[data-testid="upload-input"]')!, fileOf('notes.docx', 'application/msword'));
+      await settle();
+
+      expect(uploadDialog().querySelector('[data-testid="upload-problem"]')?.textContent?.trim()).toBe('Choose a PDF file (.pdf).');
+      expect(uploadDialog().querySelector<HTMLButtonElement>('[data-testid="upload-submit"]')!.disabled).toBe(true);
+      expect(uploadFile).not.toHaveBeenCalled();
+    });
+
+    it('shows a conflict from the server and reloads', async () => {
+      const detail = `File ${lex.id} already has content. Create a new file for a new version.`;
+      uploadFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { status: 409, detail } })));
+      await render();
+      await openUpload();
+
+      await uploadPdf();
+
+      expect(uploadError()).toBe(detail);
+      expect(uploadDialog().open).toBe(true);
+      expect(show).not.toHaveBeenCalled();
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains and reloads when the file no longer exists', async () => {
+      uploadFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await openUpload();
+
+      await uploadPdf();
+
+      expect(uploadError()).toBe('This file no longer exists. The page has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      [400, { errors: { file: 'must not be null' } }, 'must not be null'],
+      [413, { detail: 'The file is larger than 50 MB.' }, 'The file is larger than 50 MB.'],
+      [415, { detail: 'Only PDF files are accepted.' }, 'Only PDF files are accepted.'],
+      [502, null, 'The file could not be uploaded. Try again later.'],
+    ])('shows the %s error in the dialog without reloading', async (status, error, message) => {
+      uploadFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error })));
+      await render();
+      await openUpload();
+
+      await uploadPdf();
+
+      expect(uploadError()).toBe(message);
+      expect(uploadDialog().querySelector<HTMLButtonElement>('[data-testid="upload-submit"]')!.disabled).toBe(false);
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the last error and choice when opened again, and closes on cancel', async () => {
+      uploadFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await openUpload();
+      await uploadPdf();
+
+      uploadDialog().querySelector<HTMLButtonElement>('[data-testid="upload-cancel"]')!.click();
+      await settle();
+      expect(uploadDialog().open).toBe(false);
+
+      await openUpload();
+      expect(uploadError()).toBeUndefined();
+      expect(uploadDialog().querySelector('[data-testid="upload-chosen"]')).toBeNull();
     });
   });
 });

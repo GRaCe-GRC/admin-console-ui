@@ -4,6 +4,7 @@ server {
     index index.html;
 
     location /api/ {
+        client_max_body_size 51m;
         proxy_pass ${ADMIN_CONSOLE_SERVICE_URL};
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
