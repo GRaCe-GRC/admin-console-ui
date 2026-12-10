@@ -1,0 +1,87 @@
+<div class="page">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <b aria-current="page">Review</b>
+  </nav>
+
+  <div class="page-head">
+    <div class="eyebrow">Review</div>
+    <h1>Waiting for review</h1>
+    <p class="lede">Requirements, controls and mappings that are pending review. Approve or reject each one; only approved content counts in coverage.</p>
+  </div>
+
+  @if (loadError(); as message) {
+    <p class="load-error" role="alert" data-testid="load-error">{{ message }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state" data-testid="loading">Loading the review queue…</p>
+  } @else if (loaded()) {
+    <dl class="summary" data-testid="summary">
+      <div>
+        <dt>Requirements</dt>
+        <dd data-testid="count-requirements">{{ queue().requirementCount }}</dd>
+      </div>
+      <div>
+        <dt>Controls</dt>
+        <dd data-testid="count-controls">{{ queue().controlCount }}</dd>
+      </div>
+      <div>
+        <dt>Mappings</dt>
+        <dd data-testid="count-mappings">{{ queue().mappings.length }}</dd>
+      </div>
+    </dl>
+
+    @if (total() === 0) {
+      <section class="card empty" data-testid="empty">
+        <h2>Nothing is waiting for review</h2>
+        <p>New proposals appear here as Pending review. Anything entered by hand is approved already; reopen an item from its page to send it back for review.</p>
+      </section>
+    } @else {
+      <section class="card" aria-labelledby="pending-requirements-title">
+        <div class="card-bar">
+          <div class="card-title" id="pending-requirements-title">
+            Requirements
+            <small data-testid="requirements-label">{{ requirementsLabel() }} by framework</small>
+          </div>
+        </div>
+        @if (queue().requirements.length > 0) {
+          <app-pending-requirements [frameworks]="queue().requirements" (review)="openReview($event)" />
+        } @else {
+          <p class="none" data-testid="requirements-empty">No requirements are waiting for review.</p>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="pending-controls-title">
+        <div class="card-bar">
+          <div class="card-title" id="pending-controls-title">
+            Controls
+            <small data-testid="controls-label">{{ controlsLabel() }} by group</small>
+          </div>
+        </div>
+        @if (queue().controls.length > 0) {
+          <app-pending-controls [groups]="queue().controls" (review)="openReview($event)" />
+        } @else {
+          <p class="none" data-testid="controls-empty">No controls are waiting for review.</p>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="pending-mappings-title">
+        <div class="card-bar">
+          <div class="card-title" id="pending-mappings-title">
+            Mappings
+            <small data-testid="mappings-label">{{ mappingsLabel() }}</small>
+          </div>
+        </div>
+        @if (queue().mappings.length > 0) {
+          <app-pending-mappings [mappings]="queue().mappings" (review)="openReview($event)" />
+        } @else {
+          <p class="none" data-testid="mappings-empty">No mappings are waiting for review.</p>
+        }
+      </section>
+    }
+  }
+
+  <dialog #reviewDialog class="dialog" aria-labelledby="review-title" data-testid="review-dialog">
+    <app-review-dialog [target]="reviewTarget()" [submitting]="reviewing()" [error]="reviewError()" (submitted)="submitReview($event)" (cancelled)="closeReview()" />
+  </dialog>
+</div>

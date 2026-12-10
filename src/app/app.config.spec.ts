@@ -9,6 +9,7 @@ import { ControlLibraryPage } from './features/control-library/pages/control-lib
 import { ControlPage } from './features/control-library/pages/control-page/control-page';
 import { FilePage } from './features/authorities/pages/file-page/file-page';
 import { FrameworkPage } from './features/authorities/pages/framework-page/framework-page';
+import { ReviewPage } from './features/review/pages/review-page/review-page';
 
 describe('appConfig routes', () => {
   const file = {
@@ -130,5 +131,13 @@ describe('appConfig routes', () => {
     await harness.navigateByUrl(`/files/${file.id}`, FilePage);
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('DORA (EUR-Lex)');
+  });
+
+  it('opens the review queue', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/review', ReviewPage);
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Waiting for review');
   });
 });
