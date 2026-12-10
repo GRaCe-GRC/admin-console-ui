@@ -22,6 +22,10 @@
       @if (current.text) {
         <p class="req-text">{{ current.text }}</p>
       }
+      <div class="review-row" data-testid="panel-review">
+        <app-review-status-pill [status]="current.status" />
+        <app-review-details [review]="current" />
+      </div>
       @if (error(); as message) {
         <p class="form-error" role="alert" data-testid="panel-error">{{ message }}</p>
       }
@@ -33,6 +37,12 @@
               <div class="map-body">
                 <a class="t" [routerLink]="['/controls', mapping.controlId]">{{ mapping.title }}</a>
                 <span class="r" [class.none]="!mapping.rationale">{{ mapping.rationale || 'No rationale recorded' }}</span>
+                <div class="map-review">
+                  <app-review-status-pill [status]="mapping.status" />
+                  @if (mapping.reviewedAt) {
+                    <app-review-details [review]="mapping" [compact]="true" />
+                  }
+                </div>
               </div>
               <button
                 class="icon-btn edit"

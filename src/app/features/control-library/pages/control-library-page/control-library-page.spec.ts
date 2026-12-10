@@ -15,6 +15,10 @@ import { ControlLibraryPage } from './control-library-page';
 
 describe('ControlLibraryPage', () => {
   const control = (id: string, controlRef: string, title: string, enhancements: DashboardControl[] = []): DashboardControl => ({
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id,
     controlRef,
     title,
@@ -41,6 +45,10 @@ describe('ControlLibraryPage', () => {
   const loose = control('c-pm1', 'PM-1', 'Program Plan');
 
   const mapped = (mappingId: string): DashboardMappedRequirement => ({
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId,
     requirementId: `r-${mappingId}`,
     provisionRef: 'Art. 5(1)',

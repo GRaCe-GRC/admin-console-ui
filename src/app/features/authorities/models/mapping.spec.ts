@@ -4,6 +4,10 @@ import { allControls } from './mapping';
 describe('allControls', () => {
   function control(controlRef: string, enhancements: DashboardControl[] = []): DashboardControl {
     return {
+      status: 'APPROVED',
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewComment: null,
       id: `id-${controlRef}`,
       controlRef,
       title: `Title ${controlRef}`,

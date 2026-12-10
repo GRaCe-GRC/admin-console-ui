@@ -36,6 +36,7 @@
         }
       </div>
       <div class="node-meta">
+        <app-review-status-pill [status]="row.requirement.status" />
         @if (row.requirement.mappedControls.length > 0) {
           <span class="count-chip" data-testid="mapped-count" [attr.title]="mappedLabel(row.requirement)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -5,7 +5,7 @@ import { RequirementForm } from './requirement-form';
 
 describe('RequirementForm', () => {
   function requirement(id: string, provisionRef: string, heading: string | null, children: DashboardRequirement[] = []): DashboardRequirement {
-    return { id, provisionRef, heading, text: null, createdAt: '2026-10-04T09:00:00Z', createdBy: 'admin-console', mappedControls: [], children };
+    return { status: 'APPROVED', reviewedBy: null, reviewedAt: null, reviewComment: null, id, provisionRef, heading, text: null, createdAt: '2026-10-04T09:00:00Z', createdBy: 'admin-console', mappedControls: [], children };
   }
 
   const art51 = requirement('r51', 'Art. 5(1)', null);

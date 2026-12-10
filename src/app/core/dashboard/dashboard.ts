@@ -45,7 +45,16 @@ export interface DashboardFile {
 
 export type IngestionStatus = 'AWAITING_CONTENT' | 'STORED' | 'INGESTED' | 'UNKNOWN';
 
-export interface DashboardRequirement {
+export type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'UNKNOWN';
+
+export interface DashboardReview {
+  status: ReviewStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewComment: string | null;
+}
+
+export interface DashboardRequirement extends DashboardReview {
   id: string;
   provisionRef: string;
   heading: string | null;
@@ -61,7 +70,7 @@ export interface DashboardCoverage {
   total: number;
 }
 
-export interface DashboardMappedControl {
+export interface DashboardMappedControl extends DashboardReview {
   mappingId: string;
   controlId: string;
   controlRef: string;
@@ -79,7 +88,7 @@ export interface DashboardControlGroup {
   children: DashboardControlGroup[];
 }
 
-export interface DashboardControl {
+export interface DashboardControl extends DashboardReview {
   id: string;
   controlRef: string;
   title: string;
@@ -90,7 +99,7 @@ export interface DashboardControl {
   enhancements: DashboardControl[];
 }
 
-export interface DashboardMappedRequirement {
+export interface DashboardMappedRequirement extends DashboardReview {
   mappingId: string;
   requirementId: string;
   provisionRef: string;

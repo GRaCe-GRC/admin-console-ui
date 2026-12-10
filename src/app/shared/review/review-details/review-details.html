@@ -1,0 +1,15 @@
+<div class="review" [class.compact]="compact()" data-testid="review-details">
+  @if (decision(); as text) {
+    <span class="by" data-testid="review-by">
+      {{ text }}
+      @if (review().reviewedAt; as at) {
+        on <time [attr.datetime]="at">{{ at | date: 'dd MMM yyyy, HH:mm' : 'UTC' }} UTC</time>
+      }
+    </span>
+    @if (review().reviewComment; as comment) {
+      <q class="comment" data-testid="review-comment">{{ comment }}</q>
+    }
+  } @else {
+    <span class="none" data-testid="review-none">No review recorded yet</span>
+  }
+</div>

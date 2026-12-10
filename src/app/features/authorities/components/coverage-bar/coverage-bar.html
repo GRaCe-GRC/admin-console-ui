@@ -2,7 +2,7 @@
   <span
     class="cov"
     data-testid="coverage"
-    [attr.title]="coverage().mapped + ' of ' + coverage().total + ' provisions have at least one mapped control'"
+    [attr.title]="coverage().mapped + ' of ' + coverage().total + ' approved provisions have an approved mapping to an approved control'"
   >
     <span class="bar" aria-hidden="true"><i [style.width.%]="percent()"></i></span>
     <b>{{ percent() }}% <small>{{ coverage().mapped }}/{{ coverage().total }}</small></b>

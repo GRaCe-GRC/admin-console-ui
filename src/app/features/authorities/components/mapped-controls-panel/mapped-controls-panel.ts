@@ -1,10 +1,12 @@
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DashboardMappedControl, DashboardRequirement } from '../../../../core/dashboard/dashboard';
+import { ReviewDetails } from '../../../../shared/review/review-details/review-details';
+import { ReviewStatusPill } from '../../../../shared/review/review-status-pill/review-status-pill';
 
 @Component({
   selector: 'app-mapped-controls-panel',
-  imports: [RouterLink],
+  imports: [ReviewDetails, ReviewStatusPill, RouterLink],
   templateUrl: './mapped-controls-panel.html',
   styleUrl: './mapped-controls-panel.scss',
 })

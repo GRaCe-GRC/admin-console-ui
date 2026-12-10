@@ -20,7 +20,7 @@ describe('CoverageBar', () => {
     const coverage = element.querySelector<HTMLElement>('[data-testid="coverage"]')!;
     expect(coverage.querySelector('b')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('33% 1/3');
     expect(coverage.querySelector<HTMLElement>('.bar i')!.style.width).toBe('33%');
-    expect(coverage.getAttribute('title')).toBe('1 of 3 provisions have at least one mapped control');
+    expect(coverage.getAttribute('title')).toBe('1 of 3 approved provisions have an approved mapping to an approved control');
   });
 
   it('shows a full bar when every provision is mapped', () => {

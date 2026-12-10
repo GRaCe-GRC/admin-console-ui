@@ -5,6 +5,10 @@ import { MappedControlsPanel } from './mapped-controls-panel';
 
 describe('MappedControlsPanel', () => {
   const ac2: DashboardMappedControl = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId: '9d8c7b6a-0000-4000-8000-000000000001',
     controlId: '2b3c4d5e-0000-4000-8000-000000000001',
     controlRef: 'AC-2',
@@ -13,6 +17,10 @@ describe('MappedControlsPanel', () => {
   };
   const ia2: DashboardMappedControl = { ...ac2, mappingId: 'm2', controlId: 'c-ia2', controlRef: 'IA-2', title: 'Identification', rationale: null };
   const article: DashboardRequirement = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id: '1a2b3c4d-0000-4000-8000-000000000001',
     provisionRef: 'Art. 5(1)',
     heading: 'Management body responsibility',
@@ -46,6 +54,32 @@ describe('MappedControlsPanel', () => {
 
     expect(text('panel-empty')).toBe('Select a requirement to see and map its controls.');
     expect(element.querySelector('[data-testid="map-open"]')).toBeNull();
+  });
+
+  it('shows the review status of the requirement, who decided, when and the comment', () => {
+    render({ ...article, status: 'REJECTED', reviewedBy: 'admin-console', reviewedAt: '2026-12-10T09:30:00Z', reviewComment: 'Quoted from the draft.' });
+
+    expect(element.querySelector('[data-testid="panel-review"] [data-testid="review-status"]')?.textContent?.trim()).toBe('Rejected');
+    expect(text('review-by')).toBe('Rejected by admin-console on 10 Dec 2026, 09:30 UTC');
+    expect(text('review-comment')).toBe('Quoted from the draft.');
+  });
+
+  it('says a requirement entered by hand has no review yet', () => {
+    render(article);
+
+    expect(element.querySelector('[data-testid="panel-review"] [data-testid="review-status"]')?.textContent?.trim()).toBe('Approved');
+    expect(text('review-none')).toBe('No review recorded yet');
+  });
+
+  it('shows the status of each mapped control and the latest review once there is one', () => {
+    render({ ...article, mappedControls: [{ ...ac2, status: 'PENDING' }, { ...ia2, status: 'APPROVED', reviewedBy: 'admin-console', reviewedAt: '2026-12-10T10:00:00Z', reviewComment: null }] });
+
+    const review = (ref: string, testId: string) =>
+      element.querySelector(`[data-testid="mapping-${ref}"] .map-review [data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(review('AC-2', 'review-status')).toBe('Pending review');
+    expect(review('AC-2', 'review-details')).toBeUndefined();
+    expect(review('IA-2', 'review-status')).toBe('Approved');
+    expect(review('IA-2', 'review-by')).toBe('Approved by admin-console on 10 Dec 2026, 10:00 UTC');
   });
 
   it('shows the requirement and its mapped controls with their rationale', () => {

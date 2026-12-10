@@ -1,9 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DashboardRequirement } from '../../../../core/dashboard/dashboard';
+import { DashboardMappedControl, DashboardRequirement } from '../../../../core/dashboard/dashboard';
 import { RequirementDeleteDialog } from './requirement-delete-dialog';
 
 describe('RequirementDeleteDialog', () => {
   const article: DashboardRequirement = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id: '1a2b3c4d-0000-4000-8000-000000000001',
     provisionRef: 'Art. 5',
     heading: 'Governance and organisation',
@@ -105,7 +109,7 @@ describe('RequirementDeleteDialog', () => {
   });
 
   it('explains that the mapped controls must be removed first and offers no Delete button', () => {
-    const mapped = { mappingId: 'm1', controlId: 'c1', controlRef: 'AC-2', title: 'Account Management', rationale: null };
+    const mapped: DashboardMappedControl = { mappingId: 'm1', controlId: 'c1', controlRef: 'AC-2', title: 'Account Management', rationale: null, status: 'APPROVED', reviewedBy: null, reviewedAt: null, reviewComment: null };
     render({ ...article, mappedControls: [mapped, { ...mapped, mappingId: 'm2', controlId: 'c2' }] });
 
     expect(text('requirement-delete-text')).toBe('Art. 5 Governance and organisation');
@@ -116,7 +120,7 @@ describe('RequirementDeleteDialog', () => {
   });
 
   it('uses the singular for one mapped control and explains children and mappings together', () => {
-    const mapped = { mappingId: 'm1', controlId: 'c1', controlRef: 'AC-2', title: 'Account Management', rationale: null };
+    const mapped: DashboardMappedControl = { mappingId: 'm1', controlId: 'c1', controlRef: 'AC-2', title: 'Account Management', rationale: null, status: 'APPROVED', reviewedBy: null, reviewedAt: null, reviewComment: null };
     render({ ...article, mappedControls: [mapped], children: [{ ...article, id: 'child', provisionRef: 'Art. 5(1)' }] });
 
     expect(text('requirement-delete-blocked')).toBe('It has 1 child requirement. Delete it first, then delete this requirement.');

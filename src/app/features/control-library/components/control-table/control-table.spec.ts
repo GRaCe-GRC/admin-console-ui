@@ -6,6 +6,10 @@ import { ControlTable } from './control-table';
 
 describe('ControlTable', () => {
   const mapping: DashboardMappedRequirement = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId: 'm-1',
     requirementId: 'r-1',
     provisionRef: 'Art. 5(1)',
@@ -19,6 +23,10 @@ describe('ControlTable', () => {
     rationale: null,
   };
   const ac61: DashboardControl = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id: 'c-ac61',
     controlRef: 'AC-6(1)',
     title: 'Authorize Access to Security Functions',
@@ -58,9 +66,19 @@ describe('ControlTable', () => {
   it('shows the ref, title, statement and mapped requirements of each control', () => {
     render([ac6]);
 
-    expect(Array.from(element.querySelectorAll('thead th')).map((cell) => cell.textContent?.trim())).toEqual(['Ref', 'Control', 'Statement', 'Mapped to', 'Actions']);
-    expect(cells('control-AC-6')).toEqual(['AC-6', 'Least Privilege', 'Employ the principle of least privilege.', '2 requirements', '']);
+    expect(Array.from(element.querySelectorAll('thead th')).map((cell) => cell.textContent?.trim())).toEqual(['Ref', 'Control', 'Statement', 'Status', 'Mapped to', 'Actions']);
+    expect(cells('control-AC-6')).toEqual(['AC-6', 'Least Privilege', 'Employ the principle of least privilege.', 'Approved', '2 requirements', '']);
     expect(element.querySelector('[data-testid="control-AC-6"] .clamp')?.getAttribute('title')).toBe('Employ the principle of least privilege.');
+  });
+
+  it('shows the review status of each control as a pill', () => {
+    render([{ ...ac6, status: 'PENDING', enhancements: [{ ...ac61, status: 'REJECTED' }] }]);
+
+    const pill = (testId: string) => element.querySelector(`[data-testid="${testId}"] [data-testid="review-status"]`);
+    expect(pill('control-AC-6')?.textContent?.trim()).toBe('Pending review');
+    expect(pill('control-AC-6')?.classList.contains('warn')).toBe(true);
+    expect(pill('control-AC-6(1)')?.textContent?.trim()).toBe('Rejected');
+    expect(pill('control-AC-6(1)')?.classList.contains('danger')).toBe(true);
   });
 
   it('links each control to its page', () => {
@@ -72,7 +90,7 @@ describe('ControlTable', () => {
   it('indents enhancements under their control and names it', () => {
     render([ac6]);
 
-    expect(cells('control-AC-6(1)')).toEqual(['AC-6(1)', 'Authorize Access to Security FunctionsEnhancement of AC-6', 'No statement', '1 requirement', '']);
+    expect(cells('control-AC-6(1)')).toEqual(['AC-6(1)', 'Authorize Access to Security FunctionsEnhancement of AC-6', 'No statement', 'Approved', '1 requirement', '']);
     expect(element.querySelector('[data-testid="control-AC-6(1)"] .sub')?.textContent?.trim()).toBe('Enhancement of AC-6');
     expect(element.querySelector<HTMLElement>('[data-testid="control-AC-6"] .ref')!.style.paddingLeft).toBe('18px');
     expect(element.querySelector<HTMLElement>('[data-testid="control-AC-6(1)"] .ref')!.style.paddingLeft).toBe('38px');

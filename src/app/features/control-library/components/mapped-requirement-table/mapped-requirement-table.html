@@ -8,6 +8,7 @@
           <th scope="col">Framework</th>
           <th scope="col">Requirement</th>
           <th scope="col">Rationale</th>
+          <th scope="col">Status</th>
           <th scope="col"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
@@ -33,6 +34,14 @@
               } @else {
                 <span class="hint">No rationale recorded</span>
               }
+            </td>
+            <td>
+              <div class="review" [attr.data-testid]="'mapping-review-' + mapping.provisionRef">
+                <app-review-status-pill [status]="mapping.status" />
+                @if (mapping.reviewedAt) {
+                  <app-review-details [review]="mapping" [compact]="true" />
+                }
+              </div>
             </td>
             <td class="actions">
               <button
