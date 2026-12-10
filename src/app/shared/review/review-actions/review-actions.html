@@ -1,0 +1,25 @@
+@if (status() === 'PENDING') {
+  <span class="actions" data-testid="review-actions">
+    <button [attr.tabindex]="buttonTabindex()" class="act approve" type="button" [attr.aria-label]="'Approve ' + label()" data-testid="review-approve" (click)="review.emit('APPROVED')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+      Approve
+    </button>
+    <button [attr.tabindex]="buttonTabindex()" class="act reject" type="button" [attr.aria-label]="'Reject ' + label()" data-testid="review-reject" (click)="review.emit('REJECTED')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M7 7l10 10M17 7L7 17" />
+      </svg>
+      Reject
+    </button>
+  </span>
+} @else if (reopen() && (status() === 'APPROVED' || status() === 'REJECTED')) {
+  <span class="actions" data-testid="review-actions">
+    <button [attr.tabindex]="buttonTabindex()" class="act" type="button" [attr.aria-label]="'Reopen ' + label()" data-testid="review-reopen" (click)="review.emit('PENDING')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4.5h4.5" />
+      </svg>
+      Reopen
+    </button>
+  </span>
+}

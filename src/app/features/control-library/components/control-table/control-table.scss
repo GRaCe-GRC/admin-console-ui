@@ -149,3 +149,9 @@ tbody tr {
     height: 17px;
   }
 }
+
+.review {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}

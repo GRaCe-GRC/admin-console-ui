@@ -146,6 +146,7 @@
             (selected)="select($event)"
             (edit)="openEdit($event)"
             (remove)="askToDelete($event)"
+            (review)="reviewFromTree($event)"
           />
         }
       </section>
@@ -157,6 +158,7 @@
         (mapControl)="openMap()"
         (edit)="openRationale($event)"
         (remove)="unmap($event)"
+        (review)="openReview($event)"
       />
     </div>
 
@@ -218,6 +220,10 @@
         (save)="saveRationale($event)"
         (cancelled)="closeRationale()"
       />
+    </dialog>
+
+    <dialog #reviewDialog class="dialog" aria-labelledby="review-title" data-testid="review-dialog">
+      <app-review-dialog [target]="reviewTarget()" [submitting]="reviewing()" [error]="reviewError()" (submitted)="submitReview($event)" (cancelled)="closeReview()" />
     </dialog>
 
     <dialog #deleteDialog class="dialog" aria-labelledby="requirement-delete-title" data-testid="delete-dialog">

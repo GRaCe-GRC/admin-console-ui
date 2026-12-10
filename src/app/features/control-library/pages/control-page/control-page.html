@@ -81,7 +81,8 @@
         <dt>Review</dt>
         <dd>
           <app-review-status-pill [status]="current.control.status" />
-          <app-review-details [review]="current.control" />
+          <app-review-actions [status]="current.control.status" [label]="current.control.controlRef" (review)="reviewControl($event)" />
+          <app-review-details class="review-meta" [review]="current.control" />
         </dd>
       </div>
     </dl>
@@ -103,7 +104,7 @@
           Map to requirement
         </button>
       </div>
-      <app-mapped-requirement-table [mappings]="mappings()" [removing]="removing()" (edit)="openRationale($event)" (remove)="unmap($event)" />
+      <app-mapped-requirement-table [mappings]="mappings()" [removing]="removing()" (edit)="openRationale($event)" (remove)="unmap($event)" (review)="reviewMapping($event)" />
     </section>
 
     <dialog #editDialog class="dialog" aria-labelledby="control-create-title" data-testid="edit-dialog">
@@ -130,6 +131,10 @@
         (save)="saveRationale($event)"
         (cancelled)="closeRationale()"
       />
+    </dialog>
+
+    <dialog #reviewDialog class="dialog" aria-labelledby="review-title" data-testid="review-dialog">
+      <app-review-dialog [target]="reviewTarget()" [submitting]="reviewing()" [error]="reviewError()" (submitted)="submitReview($event)" (cancelled)="closeReview()" />
     </dialog>
 
     <dialog #mapDialog class="dialog wide" aria-labelledby="map-requirement-title" data-testid="map-dialog">

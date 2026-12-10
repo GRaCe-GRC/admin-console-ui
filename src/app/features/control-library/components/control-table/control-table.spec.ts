@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { DashboardControl, DashboardMappedRequirement } from '../../../../core/dashboard/dashboard';
 import { controlRows } from '../../models/control-tree';
-import { ControlTable } from './control-table';
+import { ControlReview, ControlTable } from './control-table';
 
 describe('ControlTable', () => {
   const mapping: DashboardMappedRequirement = {
@@ -126,5 +126,23 @@ describe('ControlTable', () => {
     button.click();
 
     expect(edited).toEqual([ac61]);
+  });
+
+  it('emits Approve and Reject for a pending control and offers no Reopen in the list', () => {
+    const pending = { ...ac61, status: 'PENDING' as const };
+    render([{ ...ac6, enhancements: [pending] }]);
+    const reviews: ControlReview[] = [];
+    fixture.componentInstance.review.subscribe((value) => reviews.push(value));
+
+    const row = element.querySelector('[data-testid="control-AC-6(1)"]')!;
+    expect(row.querySelector('[data-testid="review-approve"]')?.getAttribute('aria-label')).toBe('Approve AC-6(1)');
+    row.querySelector<HTMLButtonElement>('[data-testid="review-approve"]')!.click();
+    row.querySelector<HTMLButtonElement>('[data-testid="review-reject"]')!.click();
+
+    expect(reviews).toEqual([
+      { control: pending, status: 'APPROVED' },
+      { control: pending, status: 'REJECTED' },
+    ]);
+    expect(element.querySelector('[data-testid="control-AC-6"] [data-testid="review-actions"]')).toBeNull();
   });
 });

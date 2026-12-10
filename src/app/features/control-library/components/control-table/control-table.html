@@ -30,7 +30,17 @@
                 <span class="hint">No statement</span>
               }
             </td>
-            <td><app-review-status-pill [status]="row.control.status" /></td>
+            <td>
+              <div class="review">
+                <app-review-status-pill [status]="row.control.status" />
+                <app-review-actions
+                  [status]="row.control.status"
+                  [label]="row.control.controlRef"
+                  [reopen]="false"
+                  (review)="review.emit({ control: row.control, status: $event })"
+                />
+              </div>
+            </td>
             <td><span class="count-chip">{{ mappedLabel(row) }}</span></td>
             <td class="actions">
               <button

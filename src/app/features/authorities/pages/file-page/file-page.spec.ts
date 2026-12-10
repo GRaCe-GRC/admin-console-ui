@@ -18,6 +18,8 @@ import { Notifications } from '../../../../core/notifications/notifications';
 import { FileApi } from '../../data-access/file-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
+import { ReviewApi } from '../../data-access/review-api';
+import { ReviewRequest } from '../../../../shared/review/review-status';
 import { UpdateFileRequest } from '../../models/file';
 import { CreateMappingRequest, UpdateMappingRequest } from '../../models/mapping';
 import { CreateRequirementRequest, UpdateRequirementRequest } from '../../models/requirement';
@@ -119,6 +121,7 @@ describe('FilePage', () => {
   let updateMapping: ReturnType<typeof vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>>;
   let updateFile: ReturnType<typeof vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>>;
   let uploadFile: ReturnType<typeof vi.fn<(id: string, file: File) => Observable<number>>>;
+  let review: ReturnType<typeof vi.fn<(kind: 'requirement' | 'mapping', id: string, request: ReviewRequest) => Observable<void>>>;
   let fixture: ComponentFixture<FilePage>;
   let page: HTMLElement;
 
@@ -199,6 +202,7 @@ describe('FilePage', () => {
     updateMapping = vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>(() => of(undefined));
     updateFile = vi.fn<(id: string, request: UpdateFileRequest) => Observable<void>>(() => of(undefined));
     uploadFile = vi.fn<(id: string, file: File) => Observable<number>>(() => of(100));
+    review = vi.fn<(kind: 'requirement' | 'mapping', id: string, request: ReviewRequest) => Observable<void>>(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [FilePage],
       providers: [
@@ -207,6 +211,7 @@ describe('FilePage', () => {
         { provide: RequirementApi, useValue: { create, update, delete: remove } },
         { provide: MappingApi, useValue: { create: createMapping, update: updateMapping, delete: removeMapping } },
         { provide: FileApi, useValue: { update: updateFile, upload: uploadFile } },
+        { provide: ReviewApi, useValue: { review } },
         { provide: Notifications, useValue: { show } },
       ],
     });
@@ -653,6 +658,143 @@ describe('FilePage', () => {
 
     await openMap();
     expect(page.querySelector('[data-testid="map-error"]')).toBeNull();
+  });
+
+  describe('reviews', () => {
+    const pending51 = { ...art51, status: 'PENDING' as const, mappedControls: [{ ...mapping, status: 'PENDING' as const }] };
+    const pendingLex = { ...lex, requirements: [{ ...art5, children: [pending51, art52] }, art6] };
+
+    function within(selector: string, testId: string): HTMLButtonElement {
+      return page.querySelector<HTMLButtonElement>(`${selector} [data-testid="${testId}"]`)!;
+    }
+
+    async function clickButton(button: HTMLButtonElement): Promise<void> {
+      button.click();
+      await settle();
+    }
+
+    async function comment(value: string): Promise<void> {
+      const textarea = page.querySelector<HTMLTextAreaElement>('#review-comment')!;
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+      await settle();
+    }
+
+    async function submitReview(): Promise<void> {
+      page.querySelector('[data-testid="review-dialog"] form')!.dispatchEvent(new Event('submit'));
+      await settle();
+    }
+
+    it('approves a pending requirement from the tree with a comment, then confirms and reloads', async () => {
+      get.mockReturnValue(dashboardOf(pendingLex));
+      await render();
+
+      await clickButton(within('[data-testid="node-Art. 5(1)"]', 'review-approve'));
+
+      expect(dialog('review-dialog').open).toBe(true);
+      expect(page.querySelector('#review-title')?.textContent?.trim()).toBe('Approve requirement');
+      expect(text('review-subject')).toBe('Art. 5(1) Heading Art. 5(1)');
+      expect(page.querySelector('[data-testid="node-Art. 5(1)"]')?.getAttribute('aria-selected')).toBe('true');
+
+      await comment(' Matches the published text. ');
+      await submitReview();
+
+      expect(review).toHaveBeenCalledWith('requirement', 'id-Art. 5(1)', { status: 'APPROVED', comment: 'Matches the published text.' });
+      expect(show).toHaveBeenCalledWith('Requirement approved');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(dialog('review-dialog').open).toBe(false);
+    });
+
+    it('offers no review buttons in the tree for decided requirements', async () => {
+      await render();
+
+      expect(page.querySelector('[data-testid="node-Art. 6"] [data-testid="review-actions"]')).toBeNull();
+    });
+
+    it('rejects a pending requirement from the panel', async () => {
+      get.mockReturnValue(dashboardOf(pendingLex));
+      await render();
+      await select('Art. 5(1)');
+
+      await clickButton(within('[data-testid="panel-review"]', 'review-reject'));
+      await submitReview();
+
+      expect(review).toHaveBeenCalledWith('requirement', 'id-Art. 5(1)', { status: 'REJECTED', comment: null });
+      expect(show).toHaveBeenCalledWith('Requirement rejected');
+    });
+
+    it('reopens an approved requirement from the panel', async () => {
+      await render();
+      await select('Art. 6');
+
+      await clickButton(within('[data-testid="panel-review"]', 'review-reopen'));
+      expect(page.querySelector('#review-title')?.textContent?.trim()).toBe('Reopen requirement');
+      await submitReview();
+
+      expect(review).toHaveBeenCalledWith('requirement', 'id-Art. 6', { status: 'PENDING', comment: null });
+      expect(show).toHaveBeenCalledWith('Requirement reopened');
+    });
+
+    it('approves a pending mapping from the panel', async () => {
+      get.mockReturnValue(dashboardOf(pendingLex));
+      await render();
+      await select('Art. 5(1)');
+
+      await clickButton(within('[data-testid="mapping-AC-2"]', 'review-approve'));
+      expect(page.querySelector('#review-title')?.textContent?.trim()).toBe('Approve mapping');
+      expect(text('review-subject')).toBe('Art. 5(1) ↔ AC-2 Account Management');
+      await submitReview();
+
+      expect(review).toHaveBeenCalledWith('mapping', mapping.mappingId, { status: 'APPROVED', comment: null });
+      expect(show).toHaveBeenCalledWith('Mapping approved');
+    });
+
+    it('keeps the dialog open with the server message when the mapping rule blocks an approval', async () => {
+      const detail = `Mapping ${mapping.mappingId} needs an approved requirement and control. Approve them first.`;
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail } })));
+      get.mockReturnValue(dashboardOf(pendingLex));
+      await render();
+      await select('Art. 5(1)');
+
+      await clickButton(within('[data-testid="mapping-AC-2"]', 'review-approve'));
+      await submitReview();
+
+      expect(dialog('review-dialog').open).toBe(true);
+      expect(text('review-error')).toBe(detail);
+      expect(show).not.toHaveBeenCalled();
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains and reloads when the item no longer exists', async () => {
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+      await select('Art. 6');
+
+      await clickButton(within('[data-testid="panel-review"]', 'review-reopen'));
+      await submitReview();
+
+      expect(text('review-error')).toBe('This requirement no longer exists. The page has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks to try again later for other failures, and starts clean when opened again', async () => {
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await render();
+      await select('Art. 6');
+
+      await clickButton(within('[data-testid="panel-review"]', 'review-reopen'));
+      await comment('Draft');
+      await submitReview();
+      expect(text('review-error')).toBe('The review could not be saved. Try again later.');
+      expect(get).toHaveBeenCalledTimes(1);
+
+      await clickButton(page.querySelector<HTMLButtonElement>('[data-testid="review-cancel"]')!);
+      expect(dialog('review-dialog').open).toBe(false);
+
+      await clickButton(within('[data-testid="panel-review"]', 'review-reopen'));
+      expect(page.querySelector('[data-testid="review-error"]')).toBeNull();
+      expect(page.querySelector<HTMLTextAreaElement>('#review-comment')!.value).toBe('');
+    });
   });
 
   it('removes a mapping, confirms and reloads', async () => {

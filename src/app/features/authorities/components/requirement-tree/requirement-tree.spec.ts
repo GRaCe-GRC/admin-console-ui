@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DashboardMappedControl, DashboardRequirement } from '../../../../core/dashboard/dashboard';
-import { RequirementTree } from './requirement-tree';
+import { RequirementReview, RequirementTree } from './requirement-tree';
 
 describe('RequirementTree', () => {
   const mapping: DashboardMappedControl = {
@@ -262,6 +262,42 @@ describe('RequirementTree', () => {
     expect(edited).toEqual([art51, art6]);
     expect(removed).toEqual([]);
     expect(selected).toEqual([]);
+  });
+
+  it('emits Approve and Reject for a pending requirement from its buttons and the a and r keys without selecting it', () => {
+    const pending = requirement('7', { status: 'PENDING' });
+    render([pending, art6]);
+    const reviews: RequirementReview[] = [];
+    fixture.componentInstance.review.subscribe((value) => reviews.push(value));
+
+    const approve = node('7').querySelector<HTMLButtonElement>('[data-testid="review-approve"]')!;
+    expect(approve.getAttribute('aria-label')).toBe('Approve 7');
+    expect(approve.getAttribute('tabindex')).toBe('-1');
+    approve.click();
+    node('7').querySelector<HTMLButtonElement>('[data-testid="review-reject"]')!.click();
+    press('7', 'a');
+    press('7', 'r');
+
+    expect(reviews).toEqual([
+      { requirement: pending, status: 'APPROVED' },
+      { requirement: pending, status: 'REJECTED' },
+      { requirement: pending, status: 'APPROVED' },
+      { requirement: pending, status: 'REJECTED' },
+    ]);
+    expect(selected).toEqual([]);
+  });
+
+  it('offers no review buttons or keys for a decided requirement', () => {
+    render([art6]);
+    const reviews: RequirementReview[] = [];
+    fixture.componentInstance.review.subscribe((value) => reviews.push(value));
+    const event = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+
+    node('6').dispatchEvent(event);
+
+    expect(node('6').querySelector('[data-testid="review-actions"]')).toBeNull();
+    expect(reviews).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('leaves e with a modifier to the browser', () => {

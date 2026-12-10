@@ -5,13 +5,16 @@ import { DashboardControl, DashboardControlGroup } from '../../../../core/dashbo
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { ReviewDialog } from '../../../../shared/review/review-dialog/review-dialog';
+import { ReviewRequest, ReviewTarget, reviewErrorMessage, reviewToast } from '../../../../shared/review/review-status';
 import { ControlForm } from '../../components/control-form/control-form';
 import { ControlGroupForm } from '../../components/control-group-form/control-group-form';
 import { ControlGroupTree } from '../../components/control-group-tree/control-group-tree';
-import { ControlTable } from '../../components/control-table/control-table';
+import { ControlReview, ControlTable } from '../../components/control-table/control-table';
 import { LibraryDeleteDialog } from '../../components/library-delete-dialog/library-delete-dialog';
 import { ControlApi } from '../../data-access/control-api';
 import { ControlGroupApi } from '../../data-access/control-group-api';
+import { ReviewApi } from '../../data-access/review-api';
 import { CreateControlRequest, UpdateControlRequest } from '../../models/control';
 import { CreateControlGroupRequest, UpdateControlGroupRequest } from '../../models/control-group';
 import { UNGROUPED, controlEntries, controlRows, groupRows, subtreeIds } from '../../models/control-tree';
@@ -50,7 +53,7 @@ function plural(count: number, one: string, many: string): string {
 
 @Component({
   selector: 'app-control-library-page',
-  imports: [ControlForm, ControlGroupForm, ControlGroupTree, ControlTable, LibraryDeleteDialog, RouterLink],
+  imports: [ControlForm, ControlGroupForm, ControlGroupTree, ControlTable, LibraryDeleteDialog, ReviewDialog, RouterLink],
   templateUrl: './control-library-page.html',
   styleUrl: './control-library-page.scss',
 })
@@ -60,13 +63,20 @@ export class ControlLibraryPage implements OnInit {
   private readonly notifications = inject(Notifications);
   private readonly groupApi = inject(ControlGroupApi);
   private readonly controlApi = inject(ControlApi);
+  private readonly reviewApi = inject(ReviewApi);
   private readonly groupForm = viewChild(ControlGroupForm);
   private readonly controlForm = viewChild(ControlForm);
   private readonly groupDialog = viewChild<ElementRef<HTMLDialogElement>>('groupDialog');
   private readonly controlDialog = viewChild<ElementRef<HTMLDialogElement>>('controlDialog');
   private readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
+  private readonly reviewForm = viewChild(ReviewDialog);
+  private readonly reviewDialog = viewChild<ElementRef<HTMLDialogElement>>('reviewDialog');
 
   readonly groupId = input<string | undefined>();
+
+  protected readonly reviewTarget = signal<ReviewTarget<'control' | 'mapping'> | null>(null);
+  protected readonly reviewing = signal(false);
+  protected readonly reviewError = signal<string | null>(null);
 
   protected readonly loading = computed(() => this.store.loading() && this.store.dashboard() === null);
   protected readonly loadError = computed(() => (this.store.loadFailed() ? 'The control library could not be loaded. Try again later.' : null));
@@ -276,6 +286,46 @@ export class ControlLibraryPage implements OnInit {
   protected openControlCreate(): void {
     this.editingControl.set(null);
     this.openControlDialog();
+  }
+
+  protected reviewControl({ control, status }: ControlReview): void {
+    this.openReview({ kind: 'control', id: control.id, label: `${control.controlRef} ${control.title}`, status });
+  }
+
+  protected openReview(target: ReviewTarget<'control' | 'mapping'>): void {
+    this.reviewTarget.set(target);
+    this.reviewError.set(null);
+    this.reviewForm()?.reset();
+    this.reviewDialog()?.nativeElement.showModal();
+    this.reviewForm()?.focus();
+  }
+
+  protected closeReview(): void {
+    this.reviewDialog()?.nativeElement.close();
+  }
+
+  protected submitReview(request: ReviewRequest): void {
+    const target = this.reviewTarget();
+    if (!target) {
+      return;
+    }
+    this.reviewing.set(true);
+    this.reviewError.set(null);
+    this.reviewApi.review(target.kind, target.id, request).subscribe({
+      next: () => {
+        this.reviewing.set(false);
+        this.closeReview();
+        this.notifications.show(reviewToast(target));
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.reviewing.set(false);
+        this.reviewError.set(reviewErrorMessage(error, target.kind));
+        if (error.status === 404 || error.status === 409) {
+          this.store.reload();
+        }
+      },
+    });
   }
 
   protected openControlEdit(control: DashboardControl): void {

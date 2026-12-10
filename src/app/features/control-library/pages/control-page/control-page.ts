@@ -5,14 +5,18 @@ import { DashboardMappedRequirement } from '../../../../core/dashboard/dashboard
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { ReviewActions } from '../../../../shared/review/review-actions/review-actions';
+import { ReviewDialog } from '../../../../shared/review/review-dialog/review-dialog';
+import { ReviewDecision, ReviewRequest, ReviewTarget, reviewErrorMessage, reviewToast } from '../../../../shared/review/review-status';
 import { ReviewDetails } from '../../../../shared/review/review-details/review-details';
 import { ReviewStatusPill } from '../../../../shared/review/review-status-pill/review-status-pill';
 import { ControlForm } from '../../components/control-form/control-form';
 import { MappingRationaleForm } from '../../components/mapping-rationale-form/mapping-rationale-form';
-import { MappedRequirementTable } from '../../components/mapped-requirement-table/mapped-requirement-table';
+import { MappingReview, MappedRequirementTable } from '../../components/mapped-requirement-table/mapped-requirement-table';
 import { RequirementPick, RequirementPicker } from '../../components/requirement-picker/requirement-picker';
 import { ControlApi } from '../../data-access/control-api';
 import { MappingApi } from '../../data-access/mapping-api';
+import { ReviewApi } from '../../data-access/review-api';
 import { UpdateControlRequest } from '../../models/control';
 import { UpdateMappingRequest } from '../../models/mapping';
 import { UNGROUPED, controlEntries, controlRows, groupRows, subtreeIds } from '../../models/control-tree';
@@ -20,7 +24,7 @@ import { requirementOptions } from '../../models/requirement-option';
 
 @Component({
   selector: 'app-control-page',
-  imports: [ControlForm, MappedRequirementTable, MappingRationaleForm, RequirementPicker, ReviewDetails, ReviewStatusPill, RouterLink],
+  imports: [ControlForm, MappedRequirementTable, MappingRationaleForm, RequirementPicker, ReviewActions, ReviewDetails, ReviewDialog, ReviewStatusPill, RouterLink],
   templateUrl: './control-page.html',
   styleUrl: './control-page.scss',
 })
@@ -28,6 +32,7 @@ export class ControlPage implements OnInit {
   private readonly store = inject(DashboardStore);
   private readonly api = inject(MappingApi);
   private readonly controlApi = inject(ControlApi);
+  private readonly reviewApi = inject(ReviewApi);
   private readonly notifications = inject(Notifications);
   private readonly picker = viewChild(RequirementPicker);
   private readonly mapDialog = viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
@@ -35,6 +40,8 @@ export class ControlPage implements OnInit {
   private readonly editDialog = viewChild<ElementRef<HTMLDialogElement>>('editDialog');
   private readonly rationaleForm = viewChild(MappingRationaleForm);
   private readonly rationaleDialog = viewChild<ElementRef<HTMLDialogElement>>('rationaleDialog');
+  private readonly reviewForm = viewChild(ReviewDialog);
+  private readonly reviewDialog = viewChild<ElementRef<HTMLDialogElement>>('reviewDialog');
 
   readonly id = input.required<string>();
 
@@ -87,9 +94,60 @@ export class ControlPage implements OnInit {
   protected readonly mapError = signal<string | null>(null);
   protected readonly removing = signal<string | null>(null);
   protected readonly removeError = signal<string | null>(null);
+  protected readonly reviewTarget = signal<ReviewTarget<'control' | 'mapping'> | null>(null);
+  protected readonly reviewing = signal(false);
+  protected readonly reviewError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.store.load();
+  }
+
+  protected reviewControl(status: ReviewDecision): void {
+    const control = this.entry()?.control;
+    if (control) {
+      this.openReview({ kind: 'control', id: control.id, label: this.controlLabel(), status });
+    }
+  }
+
+  protected reviewMapping({ mapping, status }: MappingReview): void {
+    const label = `${this.entry()?.control.controlRef ?? ''} ↔ ${[mapping.provisionRef, mapping.heading, `(${mapping.frameworkName})`].filter(Boolean).join(' ')}`;
+    this.openReview({ kind: 'mapping', id: mapping.mappingId, label, status });
+  }
+
+  protected openReview(target: ReviewTarget<'control' | 'mapping'>): void {
+    this.reviewTarget.set(target);
+    this.reviewError.set(null);
+    this.reviewForm()?.reset();
+    this.reviewDialog()?.nativeElement.showModal();
+    this.reviewForm()?.focus();
+  }
+
+  protected closeReview(): void {
+    this.reviewDialog()?.nativeElement.close();
+  }
+
+  protected submitReview(request: ReviewRequest): void {
+    const target = this.reviewTarget();
+    if (!target) {
+      return;
+    }
+    this.reviewing.set(true);
+    this.reviewError.set(null);
+    this.reviewApi.review(target.kind, target.id, request).subscribe({
+      next: () => {
+        this.reviewing.set(false);
+        this.closeReview();
+        this.notifications.show(reviewToast(target));
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.reviewing.set(false);
+        this.reviewError.set(reviewErrorMessage(error, target.kind));
+        if (error.status === 404 || error.status === 409) {
+          this.store.reload();
+        }
+      },
+    });
   }
 
   protected openEdit(): void {

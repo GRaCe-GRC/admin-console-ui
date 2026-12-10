@@ -1,5 +1,15 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DashboardReview } from '../../core/dashboard/dashboard';
-import { reviewDecision, reviewLabel, reviewTone } from './review-status';
+import {
+  ReviewTarget,
+  reviewAction,
+  reviewDecision,
+  reviewErrorMessage,
+  reviewLabel,
+  reviewTitle,
+  reviewToast,
+  reviewTone,
+} from './review-status';
 
 describe('review status', () => {
   const reviewed: DashboardReview = {
@@ -39,5 +49,51 @@ describe('review status', () => {
 
   it('has no decision until the first review', () => {
     expect(reviewDecision({ ...reviewed, reviewedBy: null, reviewedAt: null })).toBeNull();
+  });
+});
+
+describe('review actions', () => {
+  const target: ReviewTarget = { kind: 'mapping', id: 'm-1', label: 'Art. 5(1) ↔ AC-2', status: 'APPROVED' };
+
+  function failure(status: number, body: unknown = null): HttpErrorResponse {
+    return new HttpErrorResponse({ status, error: body });
+  }
+
+  it('names each action', () => {
+    expect(reviewAction('APPROVED')).toBe('Approve');
+    expect(reviewAction('REJECTED')).toBe('Reject');
+    expect(reviewAction('PENDING')).toBe('Reopen');
+  });
+
+  it('titles the dialog with the action and the kind of item', () => {
+    expect(reviewTitle(target)).toBe('Approve mapping');
+    expect(reviewTitle({ ...target, kind: 'requirement', status: 'REJECTED' })).toBe('Reject requirement');
+    expect(reviewTitle({ ...target, kind: 'control', status: 'PENDING' })).toBe('Reopen control');
+  });
+
+  it('confirms each decision in a toast', () => {
+    expect(reviewToast({ ...target, kind: 'requirement' })).toBe('Requirement approved');
+    expect(reviewToast({ ...target, kind: 'control', status: 'REJECTED' })).toBe('Control rejected');
+    expect(reviewToast({ ...target, status: 'PENDING' })).toBe('Mapping reopened');
+  });
+
+  it('shows the server message of a 409, such as the mapping rule', () => {
+    const detail = 'Mapping m-1 needs an approved requirement and control. Approve them first.';
+
+    expect(reviewErrorMessage(failure(409, { detail }), 'mapping')).toBe(detail);
+    expect(reviewErrorMessage(failure(409), 'control')).toBe('This control already has this status. The page has been refreshed.');
+  });
+
+  it('explains a 404 and a comment that is too long', () => {
+    expect(reviewErrorMessage(failure(404), 'requirement')).toBe('This requirement no longer exists. The page has been refreshed.');
+    expect(reviewErrorMessage(failure(400, { errors: { comment: 'size must be between 0 and 2000' } }), 'control')).toBe(
+      'size must be between 0 and 2000',
+    );
+    expect(reviewErrorMessage(failure(400, { detail: 'Bad status' }), 'control')).toBe('Bad status');
+    expect(reviewErrorMessage(failure(400), 'control')).toBe('The review could not be saved.');
+  });
+
+  it('asks to try again later for any other failure', () => {
+    expect(reviewErrorMessage(failure(502), 'mapping')).toBe('The review could not be saved. Try again later.');
   });
 });

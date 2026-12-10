@@ -15,6 +15,8 @@ import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { ControlApi } from '../../data-access/control-api';
 import { MappingApi } from '../../data-access/mapping-api';
+import { ReviewApi } from '../../data-access/review-api';
+import { ReviewRequest } from '../../../../shared/review/review-status';
 import { UpdateControlRequest } from '../../models/control';
 import { UpdateMappingRequest } from '../../models/mapping';
 import { CreateMappingRequest } from '../../models/mapping';
@@ -133,6 +135,7 @@ describe('ControlPage', () => {
   let update: ReturnType<typeof vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>>;
   let remove: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
+  let review: ReturnType<typeof vi.fn<(kind: 'control' | 'mapping', id: string, request: ReviewRequest) => Observable<void>>>;
   let fixture: ComponentFixture<ControlPage>;
   let page: HTMLElement;
 
@@ -179,6 +182,7 @@ describe('ControlPage', () => {
     updateMapping = vi.fn<(id: string, request: UpdateMappingRequest) => Observable<void>>(() => of(undefined));
     update = vi.fn<(id: string, request: UpdateControlRequest) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
+    review = vi.fn<(kind: 'control' | 'mapping', id: string, request: ReviewRequest) => Observable<void>>(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [ControlPage],
       providers: [
@@ -187,6 +191,7 @@ describe('ControlPage', () => {
         { provide: MappingApi, useValue: { create, update: updateMapping, delete: remove } },
         { provide: ControlApi, useValue: { update } },
         { provide: Notifications, useValue: { show } },
+        { provide: ReviewApi, useValue: { review } },
       ],
     });
   });
@@ -210,7 +215,7 @@ describe('ControlPage', () => {
     );
     await render();
 
-    expect(text('mapping-review-Art. 5(1)')).toBe('Pending review');
+    expect(text('mapping-review-Art. 5(1)')).toBe('Pending review Approve Reject');
   });
 
   it('shows the breadcrumb through the group and the control with its statement', async () => {
@@ -234,7 +239,7 @@ describe('ControlPage', () => {
       ['Enhancements', 'AC-6(1), AC-6(2)'],
       ['Mapped requirements', '3'],
       ['Frameworks covered', '2'],
-      ['Review', 'ApprovedNo review recorded yet'],
+      ['Review', 'Approved Reopen No review recorded yet'],
     ]);
     expect(Array.from(page.querySelectorAll('[data-testid="enhancements"] a')).map((link) => link.getAttribute('href'))).toEqual([
       '/controls/c-ac61',
@@ -642,6 +647,89 @@ describe('ControlPage', () => {
 
       expect(rationaleDialog().open).toBe(false);
       expect(updateMapping).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reviews', () => {
+    async function press(selector: string, testId: string): Promise<void> {
+      page.querySelector<HTMLButtonElement>(`${selector} [data-testid="${testId}"]`)!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    async function submitReview(comment = ''): Promise<void> {
+      const textarea = page.querySelector<HTMLTextAreaElement>('#review-comment')!;
+      textarea.value = comment;
+      textarea.dispatchEvent(new Event('input'));
+      page.querySelector('[data-testid="review-dialog"] form')!.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function reviewDialog(): HTMLDialogElement {
+      return page.querySelector<HTMLDialogElement>('[data-testid="review-dialog"]')!;
+    }
+
+    it('reopens the approved control from the summary', async () => {
+      await render();
+
+      await press('[data-testid="control-review"]', 'review-reopen');
+      expect(page.querySelector('#review-title')?.textContent?.trim()).toBe('Reopen control');
+      expect(text('review-subject')).toBe('AC-6 Least Privilege');
+      await submitReview();
+
+      expect(review).toHaveBeenCalledWith('control', 'c-ac6', { status: 'PENDING', comment: null });
+      expect(show).toHaveBeenCalledWith('Control reopened');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(reviewDialog().open).toBe(false);
+    });
+
+    it('rejects a pending control from the summary', async () => {
+      get.mockReturnValue(dashboardOf([{ ...ac, controls: [{ ...ac6, status: 'PENDING' }] }]));
+      await render();
+
+      await press('[data-testid="control-review"]', 'review-reject');
+      await submitReview('Duplicates AC-5.');
+
+      expect(review).toHaveBeenCalledWith('control', 'c-ac6', { status: 'REJECTED', comment: 'Duplicates AC-5.' });
+      expect(show).toHaveBeenCalledWith('Control rejected');
+    });
+
+    it('approves a pending mapping and shows the mapping rule when it blocks the approval', async () => {
+      const detail = 'Mapping m-1 needs an approved requirement and control. Approve them first.';
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail } })));
+      get.mockReturnValue(
+        dashboardOf([{ ...ac, controls: [{ ...ac6, mappedRequirements: [{ ...mapped('m-1', 'r-51', 'Art. 5(1)', 'fw-dora'), status: 'PENDING' }] }] }]),
+      );
+      await render();
+
+      await press('[data-testid="mapping-Art. 5(1)"]', 'review-approve');
+      expect(page.querySelector('#review-title')?.textContent?.trim()).toBe('Approve mapping');
+      expect(text('review-subject')).toBe('AC-6 ↔ Art. 5(1) Heading (fw-dora)');
+      await submitReview();
+
+      expect(review).toHaveBeenCalledWith('mapping', 'm-1', { status: 'APPROVED', comment: null });
+      expect(text('review-error')).toBe(detail);
+      expect(reviewDialog().open).toBe(true);
+      expect(get).toHaveBeenCalledTimes(2);
+
+      review.mockReturnValue(of(undefined));
+      await submitReview();
+      expect(show).toHaveBeenCalledWith('Mapping approved');
+      expect(reviewDialog().open).toBe(false);
+    });
+
+    it('explains a mapping that no longer exists and reloads', async () => {
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render();
+
+      await press('[data-testid="mapping-Art. 5(1)"]', 'review-reopen');
+      await submitReview();
+
+      expect(text('review-error')).toBe('This mapping no longer exists. The page has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
     });
   });
 });

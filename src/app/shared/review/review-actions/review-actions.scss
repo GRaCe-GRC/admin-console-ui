@@ -1,0 +1,51 @@
+:host {
+  display: inline-flex;
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  &:hover {
+    background: var(--surface-2);
+  }
+
+  &.approve {
+    color: var(--ok);
+    border-color: var(--ok);
+    background: var(--ok-bg);
+  }
+
+  &.reject {
+    color: var(--danger);
+    border-color: var(--danger);
+    background: var(--danger-bg);
+  }
+
+  &.approve:hover,
+  &.reject:hover {
+    filter: brightness(0.97);
+  }
+}

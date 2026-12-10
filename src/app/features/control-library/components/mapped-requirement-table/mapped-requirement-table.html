@@ -38,6 +38,7 @@
             <td>
               <div class="review" [attr.data-testid]="'mapping-review-' + mapping.provisionRef">
                 <app-review-status-pill [status]="mapping.status" />
+                <app-review-actions [status]="mapping.status" [label]="'mapping to ' + mapping.provisionRef" (review)="review.emit({ mapping, status: $event })" />
                 @if (mapping.reviewedAt) {
                   <app-review-details [review]="mapping" [compact]="true" />
                 }

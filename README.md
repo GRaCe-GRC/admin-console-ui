@@ -7,7 +7,8 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 > frameworks), a framework page at `/frameworks/<id>` (its files, with coverage; create and
 > delete files), a file page at `/files/<id>` (its original PDF: upload and download; its requirements as a tree; create and delete requirements; map controls to them) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
-> `GET /api/dashboard`. Requirements, controls and mappings show their review status.
+> `GET /api/dashboard`. Requirements, controls and mappings show their review status and can be
+> approved, rejected or reopened.
 
 ## Stack
 - Angular (latest stable at setup), TypeScript
@@ -59,6 +60,18 @@ controls on the file page, the control and its mapped requirements on the contro
 decision is shown too: "Rejected by admin-console on 10 Dec 2026, 09:30 UTC" and the comment, or "No
 review recorded yet" for an item that was never reviewed (anything entered by hand starts
 `APPROVED`).
+
+Reviewing: a pending item has **Approve** and **Reject**, a decided one **Reopen** (sends it back to
+`PENDING`). In lists (the requirement tree and the control table) only pending items have buttons
+(in the tree also the `a` and `r` keys); Reopen is offered where the item is shown in detail (the
+file page's requirement panel and mapped controls, the control page's summary and mapped
+requirements). Each action opens a small dialog with an optional comment (at most 2000 characters,
+with a counter) → `PUT /api/dashboard/{requirements|controls|mappings}/{id}/review` with
+`{status, comment}` (`204`; `reviewedBy` is set by the service). After success: a toast
+("Requirement approved", "Control rejected", "Mapping reopened"), the dashboard reloads and the
+dialog closes. A `409` shows the server's message in the dialog (the status is already set, or a
+mapping can only be approved once its requirement and control are approved) and reloads; a `404`
+explains that the item no longer exists and reloads.
 
 ## Authority page
 `/authorities/<id>`:
@@ -242,9 +255,11 @@ src/
     │   ├── layout/logo-mark/             the three-node logo as inline SVG
     │   └── notifications/                Notifications service and the toast that shows it
     ├── shared/review/
-    │   ├── review-status.ts              review status labels, tones and the latest decision
+    │   ├── review-status.ts              review status labels, tones, the latest decision, review targets, toasts and errors
     │   ├── review-status-pill/           presentational: the Pending review, Approved or Rejected pill
-    │   └── review-details/               presentational: who decided, when (UTC) and the comment
+    │   ├── review-details/               presentational: who decided, when (UTC) and the comment
+    │   ├── review-actions/               presentational: Approve and Reject, or Reopen
+    │   └── review-dialog/                presentational: the review dialog with an optional comment
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
@@ -254,6 +269,7 @@ src/
         │   ├── data-access/file-api.ts         POST, PUT and DELETE /api/dashboard/files; POST .../files/{id}/content (upload with progress)
         │   ├── data-access/requirement-api.ts  POST, PUT and DELETE /api/dashboard/requirements
         │   ├── data-access/mapping-api.ts      POST, PUT and DELETE /api/dashboard/mappings
+        │   ├── data-access/review-api.ts       PUT /api/dashboard/{requirements|mappings}/{id}/review
         │   ├── pages/authorities-dashboard/    page: counts, + button, create and delete dialogs, server errors
         │   ├── pages/authority-page/           page: breadcrumb, summary, frameworks, create and delete dialogs
         │   ├── pages/framework-page/           page: breadcrumb, summary, files, create and delete dialogs
@@ -286,6 +302,7 @@ src/
             ├── data-access/control-group-api.ts  POST, PUT and DELETE /api/dashboard/control-groups
             ├── data-access/control-api.ts      POST, PUT and DELETE /api/dashboard/controls
             ├── data-access/mapping-api.ts      POST, PUT and DELETE /api/dashboard/mappings
+            ├── data-access/review-api.ts       PUT /api/dashboard/{controls|mappings}/{id}/review
             ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls, dialogs
             ├── pages/control-page/             page: breadcrumb, summary, mapped requirements, the map picker and edit dialogs
             └── components/

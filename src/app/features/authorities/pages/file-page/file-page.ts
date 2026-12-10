@@ -6,6 +6,8 @@ import { DashboardFile, DashboardMappedControl, DashboardRequirement } from '../
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { ReviewDialog } from '../../../../shared/review/review-dialog/review-dialog';
+import { ReviewRequest, ReviewTarget, reviewErrorMessage, reviewToast } from '../../../../shared/review/review-status';
 import { ControlPick, ControlPicker } from '../../components/control-picker/control-picker';
 import { CoverageBar } from '../../components/coverage-bar/coverage-bar';
 import { FileForm } from '../../components/file-form/file-form';
@@ -14,10 +16,11 @@ import { MappedControlsPanel } from '../../components/mapped-controls-panel/mapp
 import { RationaleForm } from '../../components/rationale-form/rationale-form';
 import { RequirementDeleteDialog } from '../../components/requirement-delete-dialog/requirement-delete-dialog';
 import { RequirementForm } from '../../components/requirement-form/requirement-form';
-import { RequirementTree } from '../../components/requirement-tree/requirement-tree';
+import { RequirementReview, RequirementTree } from '../../components/requirement-tree/requirement-tree';
 import { FileApi } from '../../data-access/file-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
+import { ReviewApi } from '../../data-access/review-api';
 import { UpdateFileRequest, awaitsContent, contentUrl, formatBytes, requirementCount, statusLabel, statusTone, uploadErrorMessage } from '../../models/file';
 import { UpdateMappingRequest, allControls } from '../../models/mapping';
 import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions } from '../../models/requirement';
@@ -35,6 +38,7 @@ import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions 
     RequirementDeleteDialog,
     RequirementForm,
     RequirementTree,
+    ReviewDialog,
     RouterLink,
   ],
   templateUrl: './file-page.html',
@@ -44,6 +48,7 @@ export class FilePage implements OnInit {
   private readonly api = inject(RequirementApi);
   private readonly mappingApi = inject(MappingApi);
   private readonly fileApi = inject(FileApi);
+  private readonly reviewApi = inject(ReviewApi);
   private readonly store = inject(DashboardStore);
   private readonly notifications = inject(Notifications);
   private readonly tree = viewChild(RequirementTree);
@@ -58,6 +63,8 @@ export class FilePage implements OnInit {
   private readonly fileDialog = viewChild<ElementRef<HTMLDialogElement>>('fileDialog');
   private readonly uploadForm = viewChild(FileUploadDialog);
   private readonly uploadDialog = viewChild<ElementRef<HTMLDialogElement>>('uploadDialog');
+  private readonly reviewForm = viewChild(ReviewDialog);
+  private readonly reviewDialog = viewChild<ElementRef<HTMLDialogElement>>('reviewDialog');
 
   readonly id = input.required<string>();
 
@@ -144,6 +151,9 @@ export class FilePage implements OnInit {
   protected readonly rationaleSubmitting = signal(false);
   protected readonly rationaleError = signal<string | null>(null);
   protected readonly rationaleServerErrors = signal<Record<string, string> | null>(null);
+  protected readonly reviewTarget = signal<ReviewTarget<'requirement' | 'mapping'> | null>(null);
+  protected readonly reviewing = signal(false);
+  protected readonly reviewError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.store.load();
@@ -360,6 +370,48 @@ export class FilePage implements OnInit {
           this.rationaleError.set(detailOf(error) ?? 'The rationale could not be saved.');
         } else {
           this.rationaleError.set('The rationale could not be saved. Try again later.');
+        }
+      },
+    });
+  }
+
+  protected reviewFromTree({ requirement, status }: RequirementReview): void {
+    this.select(requirement);
+    const label = [requirement.provisionRef, requirement.heading].filter(Boolean).join(' ');
+    this.openReview({ kind: 'requirement', id: requirement.id, label, status });
+  }
+
+  protected openReview(target: ReviewTarget<'requirement' | 'mapping'>): void {
+    this.reviewTarget.set(target);
+    this.reviewError.set(null);
+    this.reviewForm()?.reset();
+    this.reviewDialog()?.nativeElement.showModal();
+    this.reviewForm()?.focus();
+  }
+
+  protected closeReview(): void {
+    this.reviewDialog()?.nativeElement.close();
+  }
+
+  protected submitReview(request: ReviewRequest): void {
+    const target = this.reviewTarget();
+    if (!target) {
+      return;
+    }
+    this.reviewing.set(true);
+    this.reviewError.set(null);
+    this.reviewApi.review(target.kind, target.id, request).subscribe({
+      next: () => {
+        this.reviewing.set(false);
+        this.closeReview();
+        this.notifications.show(reviewToast(target));
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.reviewing.set(false);
+        this.reviewError.set(reviewErrorMessage(error, target.kind));
+        if (error.status === 404 || error.status === 409) {
+          this.store.reload();
         }
       },
     });
