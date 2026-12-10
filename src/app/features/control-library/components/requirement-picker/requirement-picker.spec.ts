@@ -5,6 +5,10 @@ import { RequirementPick, RequirementPicker } from './requirement-picker';
 
 describe('RequirementPicker', () => {
   const requirement = (id: string, provisionRef: string, heading: string | null): DashboardRequirement => ({
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id,
     provisionRef,
     heading,

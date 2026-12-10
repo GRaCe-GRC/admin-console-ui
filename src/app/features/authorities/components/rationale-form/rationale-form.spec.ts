@@ -5,6 +5,10 @@ import { RationaleForm } from './rationale-form';
 
 describe('RationaleForm', () => {
   const ac2: DashboardMappedControl = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId: '9d8c7b6a-0000-4000-8000-000000000001',
     controlId: '2b3c4d5e-0000-4000-8000-000000000001',
     controlRef: 'AC-2',

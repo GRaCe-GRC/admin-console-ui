@@ -4,6 +4,10 @@ import { RequirementTree } from './requirement-tree';
 
 describe('RequirementTree', () => {
   const mapping: DashboardMappedControl = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId: '9d8c7b6a-0000-4000-8000-000000000001',
     controlId: '2b3c4d5e-0000-4000-8000-000000000001',
     controlRef: 'AC-2',
@@ -19,6 +23,10 @@ describe('RequirementTree', () => {
       text: `Text of ${provisionRef}`,
       createdAt: '2026-10-04T09:00:00Z',
       createdBy: 'admin-console',
+      status: 'APPROVED',
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewComment: null,
       mappedControls: [],
       children: [],
       ...extra,
@@ -88,6 +96,24 @@ describe('RequirementTree', () => {
     expect(node('6').querySelector('.heading')).toBeNull();
     expect(node('6').querySelector('.node-text')).toBeNull();
     expect(node('5(2)').querySelector('[data-testid="mapped-count"]')).toBeNull();
+  });
+
+  it('shows the review status of each requirement as a pill', () => {
+    render([requirement('7', { status: 'PENDING' }), requirement('8', { status: 'REJECTED' }), art6]);
+
+    const pill = (ref: string) => element.querySelector(`[data-testid="node-${ref}"] [data-testid="review-status"]`);
+    expect(pill('7')?.textContent?.trim()).toBe('Pending review');
+    expect(pill('7')?.classList.contains('warn')).toBe(true);
+    expect(pill('8')?.textContent?.trim()).toBe('Rejected');
+    expect(pill('6')?.textContent?.trim()).toBe('Approved');
+  });
+
+  it('selects the requirement when its status pill is clicked', () => {
+    render([art6]);
+
+    element.querySelector<HTMLElement>('[data-testid="node-6"] [data-testid="review-status"]')!.click();
+
+    expect(selected.map((value) => value.provisionRef)).toEqual(['6']);
   });
 
   it('expands and collapses a node from its twisty without selecting it', () => {

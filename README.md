@@ -7,7 +7,7 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 > frameworks), a framework page at `/frameworks/<id>` (its files, with coverage; create and
 > delete files), a file page at `/files/<id>` (its original PDF: upload and download; its requirements as a tree; create and delete requirements; map controls to them) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
-> `GET /api/dashboard`.
+> `GET /api/dashboard`. Requirements, controls and mappings show their review status.
 
 ## Stack
 - Angular (latest stable at setup), TypeScript
@@ -50,13 +50,25 @@ shared [Angular CI workflow](https://github.com/GRaCe-GRC/.github/blob/main/.git
 
 Each authority's name links to its page.
 
+## Review status
+Requirements, controls and mappings carry a review status (`status`, `reviewedBy`, `reviewedAt`,
+`reviewComment` in `GET /api/dashboard`). It is shown as a pill wherever they are listed:
+`Pending review` (amber), `Approved` (green), `Rejected` (red), or `Unknown` for a status this UI
+does not know yet. Where an item is shown in detail (the selected requirement and its mapped
+controls on the file page, the control and its mapped requirements on the control page), the latest
+decision is shown too: "Rejected by admin-console on 10 Dec 2026, 09:30 UTC" and the comment, or "No
+review recorded yet" for an item that was never reviewed (anything entered by hand starts
+`APPROVED`).
+
 ## Authority page
 `/authorities/<id>`:
 
 - Breadcrumb Regulatory data › Authorities › the authority, and a summary: jurisdiction, status,
   created (date and by whom) and the number of frameworks
 - A table of its frameworks: name and citation, short name, number of files, coverage (a bar,
-  the percentage and `mapped/total` lowest-level provisions with at least one mapped control),
+  the percentage and `mapped/total`: approved lowest-level provisions with at least one approved
+  mapping to an approved control, out of the approved lowest-level provisions; computed by the
+  service),
   status and created date
 - A form to create a framework (name required; short name and citation optional; at most 255
   characters each) → `POST /api/dashboard/frameworks` with the authority's id. Field errors (`400`)
@@ -113,7 +125,7 @@ Each file's title links to its page.
   `400` (`errors.file` or the detail), `404` (the page reloads), `409` (the file already has other
   content: create a new file for a new version; the page reloads), `413`, `415` and `502`
 - The requirements as a tree (`role="tree"`): provision, heading, text (two lines at most) and
-  the number of mapped controls. The top level starts expanded; the chevron expands and collapses
+  the number of mapped controls and its review status. The top level starts expanded; the chevron expands and collapses
   a node. Keyboard: up and down move, right expands or moves into the children, left collapses or
   moves to the parent, Home and End, Enter or Space selects, `e` edits, Delete asks to delete. Selecting a
   requirement highlights it
@@ -132,8 +144,10 @@ Each file's title links to its page.
   requirement that still has child requirements or mapped controls cannot be deleted: the dialog
   says so ("Remove them first") instead of offering Delete, and a `409` from the server shows its
   message
-- Next to the tree, the mapped controls of the selected requirement: control reference, title
-  (a link to `/controls/<id>`), rationale or "No rationale recorded", a pencil that edits the
+- Next to the tree, the selected requirement with its review status and latest review, and its
+  mapped controls: control reference, title
+  (a link to `/controls/<id>`), rationale or "No rationale recorded", the mapping's review status
+  (and its latest review once there is one), a pencil that edits the
   rationale in a small dialog (`PUT /api/dashboard/mappings/{id}`; an empty rationale clears it,
   toast `Rationale saved`) and a button that removes the mapping (`DELETE /api/dashboard/mappings/{id}`)
 - `Map control` opens a picker over every control of the library (searchable by reference or
@@ -148,7 +162,7 @@ authorities):
 - Breadcrumb Control library › the selected group, and the groups as a tree: nested groups are
   indented under their parent, each with its number of controls (enhancements included)
 - The selected group's controls: reference, title, statement (two lines at most; the full text is
-  the tooltip) and the number of mapped requirements. Enhancements are indented under the control
+  the tooltip), its review status and the number of mapped requirements. Enhancements are indented under the control
   they enhance and say "Enhancement of <ref>"
 - `/control-library/<group id>` selects a group; without an id the first group is selected.
   Controls without a group are listed under **Ungrouped controls** at the end of the tree
@@ -183,9 +197,11 @@ Each control's title links to its page.
 
 - Breadcrumb Control library › its group (or Ungrouped controls) › the control, the statement under
   the title, and a summary: group, enhancements (or the control it enhances), number of mapped
-  requirements and of frameworks they belong to
+  requirements and of frameworks they belong to, and the control's review status with its latest
+  review
 - A table of the mapped requirements: framework and authority, provision and heading (a link to the
-  file page `/files/<id>`) with the file's title, rationale, a button to edit the rationale and a
+  file page `/files/<id>`) with the file's title, rationale, the mapping's review status (and its
+  latest review once there is one), a button to edit the rationale and a
   button to remove the mapping (`DELETE /api/dashboard/mappings/{id}`)
 - Edit rationale opens a small dialog with the current rationale → `PUT /api/dashboard/mappings/{id}`
   (`rationale`; an empty one is sent as `null` and clears it). Toast "Mapping saved"; a `404` says the
@@ -225,6 +241,10 @@ src/
     │   ├── layout/app-header/            header band: logo, product name, sections, user
     │   ├── layout/logo-mark/             the three-node logo as inline SVG
     │   └── notifications/                Notifications service and the toast that shows it
+    ├── shared/review/
+    │   ├── review-status.ts              review status labels, tones and the latest decision
+    │   ├── review-status-pill/           presentational: the Pending review, Approved or Rejected pill
+    │   └── review-details/               presentational: who decided, when (UTC) and the comment
     └── features/
         ├── authorities/
         │   ├── authorities.routes.ts           feature routes: '' and ':id' at /authorities, ':id' at /frameworks and /files
@@ -286,6 +306,7 @@ tokens. Fonts are Plus Jakarta Sans and JetBrains Mono from Google Fonts, with s
 | Folder | Contains |
 |---|---|
 | `core/` | Code used by the whole app |
+| `shared/` | Presentational code used by more than one feature |
 | `features/<feature>/models` | Types |
 | `features/<feature>/data-access` | HTTP services |
 | `features/<feature>/pages` | Routed components that use services |

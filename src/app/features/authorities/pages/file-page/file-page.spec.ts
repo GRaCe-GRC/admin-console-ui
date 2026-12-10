@@ -25,6 +25,10 @@ import { FilePage } from './file-page';
 
 describe('FilePage', () => {
   const mapping: DashboardMappedControl = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId: '9d8c7b6a-0000-4000-8000-000000000001',
     controlId: '2b3c4d5e-0000-4000-8000-000000000001',
     controlRef: 'AC-2',
@@ -40,6 +44,10 @@ describe('FilePage', () => {
       text: null,
       createdAt: '2026-10-04T09:00:00Z',
       createdBy: 'admin-console',
+      status: 'APPROVED',
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewComment: null,
       mappedControls: [],
       children: [],
       ...extra,
@@ -88,7 +96,7 @@ describe('FilePage', () => {
   };
 
   function control(controlRef: string, id: string, title: string): DashboardControl {
-    return { id, controlRef, title, statement: null, createdAt: '2026-10-05T09:00:00Z', createdBy: 'admin-console', mappedRequirements: [], enhancements: [] };
+    return { status: 'APPROVED', reviewedBy: null, reviewedAt: null, reviewComment: null, id, controlRef, title, statement: null, createdAt: '2026-10-05T09:00:00Z', createdBy: 'admin-console', mappedRequirements: [], enhancements: [] };
   }
   const ac2 = control('AC-2', mapping.controlId, 'Account Management');
   const ac3 = control('AC-3', '3c4d5e6f-0000-4000-8000-000000000002', 'Access Enforcement');

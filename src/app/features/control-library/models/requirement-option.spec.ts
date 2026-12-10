@@ -3,6 +3,10 @@ import { requirementOptions } from './requirement-option';
 
 describe('requirementOptions', () => {
   const requirement = (provisionRef: string, children: DashboardRequirement[] = []): DashboardRequirement => ({
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id: provisionRef,
     provisionRef,
     heading: null,

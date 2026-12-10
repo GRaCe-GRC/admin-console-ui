@@ -6,6 +6,10 @@ import { ControlForm } from './control-form';
 
 describe('ControlForm', () => {
   const ac61: DashboardControl = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id: 'c-ac61',
     controlRef: 'AC-6(1)',
     title: 'Authorize Access to Security Functions',

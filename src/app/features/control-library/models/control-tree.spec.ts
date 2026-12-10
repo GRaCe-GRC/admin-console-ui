@@ -4,6 +4,10 @@ import { controlEntries, controlRows, groupRows, subtreeIds } from './control-tr
 describe('control tree', () => {
   function control(controlRef: string, enhancements: DashboardControl[] = []): DashboardControl {
     return {
+      status: 'APPROVED',
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewComment: null,
       id: controlRef,
       controlRef,
       title: controlRef,

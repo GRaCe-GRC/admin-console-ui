@@ -77,6 +77,13 @@
         <dt>Frameworks covered</dt>
         <dd>{{ frameworkCount() }}</dd>
       </div>
+      <div class="review" data-testid="control-review">
+        <dt>Review</dt>
+        <dd>
+          <app-review-status-pill [status]="current.control.status" />
+          <app-review-details [review]="current.control" />
+        </dd>
+      </div>
     </dl>
 
     @if (removeError(); as message) {

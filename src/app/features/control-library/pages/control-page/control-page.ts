@@ -5,6 +5,8 @@ import { DashboardMappedRequirement } from '../../../../core/dashboard/dashboard
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
+import { ReviewDetails } from '../../../../shared/review/review-details/review-details';
+import { ReviewStatusPill } from '../../../../shared/review/review-status-pill/review-status-pill';
 import { ControlForm } from '../../components/control-form/control-form';
 import { MappingRationaleForm } from '../../components/mapping-rationale-form/mapping-rationale-form';
 import { MappedRequirementTable } from '../../components/mapped-requirement-table/mapped-requirement-table';
@@ -18,7 +20,7 @@ import { requirementOptions } from '../../models/requirement-option';
 
 @Component({
   selector: 'app-control-page',
-  imports: [ControlForm, MappedRequirementTable, MappingRationaleForm, RequirementPicker, RouterLink],
+  imports: [ControlForm, MappedRequirementTable, MappingRationaleForm, RequirementPicker, ReviewDetails, ReviewStatusPill, RouterLink],
   templateUrl: './control-page.html',
   styleUrl: './control-page.scss',
 })

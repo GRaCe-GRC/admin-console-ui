@@ -5,6 +5,10 @@ import { ControlPick, ControlPicker } from './control-picker';
 describe('ControlPicker', () => {
   function control(controlRef: string, title: string): DashboardControl {
     return {
+      status: 'APPROVED',
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewComment: null,
       id: `id-${controlRef}`,
       controlRef,
       title,

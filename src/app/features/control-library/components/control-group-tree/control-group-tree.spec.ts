@@ -6,6 +6,10 @@ import { ControlGroupTree } from './control-group-tree';
 
 describe('ControlGroupTree', () => {
   const control = (controlRef: string, enhancements: DashboardControl[] = []): DashboardControl => ({
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id: `c-${controlRef}`,
     controlRef,
     title: controlRef,

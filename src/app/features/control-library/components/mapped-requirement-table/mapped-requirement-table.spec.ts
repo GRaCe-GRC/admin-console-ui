@@ -5,6 +5,10 @@ import { MappedRequirementTable } from './mapped-requirement-table';
 
 describe('MappedRequirementTable', () => {
   const art51: DashboardMappedRequirement = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId: 'm-1',
     requirementId: 'r-51',
     provisionRef: 'Art. 5(1)',
@@ -32,6 +36,10 @@ describe('MappedRequirementTable', () => {
     element = fixture.nativeElement as HTMLElement;
   }
 
+  function text(testId: string): string | undefined {
+    return element.querySelector(`[data-testid="${testId}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+  }
+
   function cells(testId: string): string[] {
     return Array.from(element.querySelectorAll(`[data-testid="${testId}"] td`)).map((cell) => cell.textContent!.replace(/\s+/g, ' ').trim());
   }
@@ -39,13 +47,29 @@ describe('MappedRequirementTable', () => {
   it('shows the framework, authority, requirement, file and rationale of each mapping', () => {
     render([art51]);
 
-    expect(Array.from(element.querySelectorAll('thead th')).map((cell) => cell.textContent?.trim())).toEqual(['Framework', 'Requirement', 'Rationale', 'Actions']);
+    expect(Array.from(element.querySelectorAll('thead th')).map((cell) => cell.textContent?.trim())).toEqual(['Framework', 'Requirement', 'Rationale', 'Status', 'Actions']);
     expect(cells('mapping-Art. 5(1)')).toEqual([
       'Digital Operational Resilience ActEuropean Banking Authority',
       'Art. 5(1) Management body DORA (EUR-Lex)',
       'Least privilege is part of the ICT risk framework.',
+      'Approved',
       '',
     ]);
+  });
+
+  it('shows the status of each mapping and, once reviewed, who decided, when and why', () => {
+    render([
+      { ...art51, status: 'REJECTED', reviewedBy: 'admin-console', reviewedAt: '2026-12-10T09:30:00Z', reviewComment: 'Wrong article.' },
+      { ...art9, status: 'PENDING' },
+    ]);
+
+    const review = element.querySelector('[data-testid="mapping-review-Art. 5(1)"]')!;
+    expect(review.querySelector('[data-testid="review-status"]')?.textContent?.trim()).toBe('Rejected');
+    expect(review.querySelector('[data-testid="review-by"]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Rejected by admin-console on 10 Dec 2026, 09:30 UTC');
+    expect(review.querySelector('[data-testid="review-comment"]')?.textContent?.trim()).toBe('Wrong article.');
+    expect(element.querySelector('[data-testid="mapping-review-Art. 5(1)"] .review.compact')).not.toBeNull();
+    expect(text('mapping-review-Art. 9')).toBe('Pending review');
+    expect(element.querySelector('[data-testid="mapping-review-Art. 9"] app-review-details')).toBeNull();
   });
 
   it('links the requirement to its file page', () => {

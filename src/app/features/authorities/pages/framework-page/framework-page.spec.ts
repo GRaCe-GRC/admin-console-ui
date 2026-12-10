@@ -13,6 +13,10 @@ import { FrameworkPage } from './framework-page';
 
 describe('FrameworkPage', () => {
   const requirement: DashboardRequirement = {
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id: '1a2b3c4d-0000-4000-8000-000000000001',
     provisionRef: 'Art. 5',
     heading: 'Governance and organisation',

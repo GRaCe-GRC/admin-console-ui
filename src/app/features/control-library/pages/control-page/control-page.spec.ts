@@ -22,6 +22,10 @@ import { ControlPage } from './control-page';
 
 describe('ControlPage', () => {
   const requirement = (id: string, provisionRef: string, heading: string): DashboardRequirement => ({
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     id,
     provisionRef,
     heading,
@@ -70,6 +74,10 @@ describe('ControlPage', () => {
     ],
   };
   const mapped = (mappingId: string, requirementId: string, provisionRef: string, frameworkId: string): DashboardMappedRequirement => ({
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappingId,
     requirementId,
     provisionRef,
@@ -89,6 +97,10 @@ describe('ControlPage', () => {
     statement: null,
     createdAt: '2026-11-01T09:00:00Z',
     createdBy: 'admin-console',
+    status: 'APPROVED',
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewComment: null,
     mappedRequirements: [],
     enhancements: [],
     ...extra,
@@ -179,6 +191,28 @@ describe('ControlPage', () => {
     });
   });
 
+  it('shows the review status of the control, who decided, when and the comment', async () => {
+    get.mockReturnValue(
+      dashboardOf([
+        { ...ac, controls: [{ ...ac6, status: 'REJECTED', reviewedBy: 'admin-console', reviewedAt: '2026-12-10T09:30:00Z', reviewComment: 'Too broad.' }] },
+      ]),
+    );
+    await render();
+
+    expect(text('review-by')).toBe('Rejected by admin-console on 10 Dec 2026, 09:30 UTC');
+    expect(text('review-comment')).toBe('Too broad.');
+    expect(page.querySelector('[data-testid="control-review"] [data-testid="review-status"]')?.classList.contains('danger')).toBe(true);
+  });
+
+  it('shows the review status of each mapped requirement', async () => {
+    get.mockReturnValue(
+      dashboardOf([{ ...ac, controls: [{ ...ac6, mappedRequirements: [{ ...mapped('m-1', 'r-51', 'Art. 5(1)', 'fw-dora'), status: 'PENDING' }] }] }]),
+    );
+    await render();
+
+    expect(text('mapping-review-Art. 5(1)')).toBe('Pending review');
+  });
+
   it('shows the breadcrumb through the group and the control with its statement', async () => {
     await render();
 
@@ -200,6 +234,7 @@ describe('ControlPage', () => {
       ['Enhancements', 'AC-6(1), AC-6(2)'],
       ['Mapped requirements', '3'],
       ['Frameworks covered', '2'],
+      ['Review', 'ApprovedNo review recorded yet'],
     ]);
     expect(Array.from(page.querySelectorAll('[data-testid="enhancements"] a')).map((link) => link.getAttribute('href'))).toEqual([
       '/controls/c-ac61',

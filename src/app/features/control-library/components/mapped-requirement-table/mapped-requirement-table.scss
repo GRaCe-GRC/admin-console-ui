@@ -131,3 +131,10 @@ tbody tr {
     height: 17px;
   }
 }
+
+.review {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 150px;
+}

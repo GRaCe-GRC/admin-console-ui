@@ -1,5 +1,6 @@
 import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { DashboardRequirement } from '../../../../core/dashboard/dashboard';
+import { ReviewStatusPill } from '../../../../shared/review/review-status-pill/review-status-pill';
 
 interface TreeRow {
   requirement: DashboardRequirement;
@@ -13,6 +14,7 @@ interface TreeRow {
 
 @Component({
   selector: 'app-requirement-tree',
+  imports: [ReviewStatusPill],
   templateUrl: './requirement-tree.html',
   styleUrl: './requirement-tree.scss',
 })
