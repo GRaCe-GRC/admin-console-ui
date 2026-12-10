@@ -1,0 +1,34 @@
+<ul>
+  @for (pending of mappings(); track pending.mapping.mappingId) {
+    <li class="item" [attr.data-testid]="'mapping-' + pending.mapping.mappingId">
+      <div class="item-body">
+        <div class="pair">
+          <div class="side">
+            <div class="item-head">
+              <span class="tag">{{ pending.requirement.provisionRef }}</span>
+              <a class="title" [routerLink]="['/files', pending.file.id]">{{ pending.requirement.heading || pending.file.title }}</a>
+            </div>
+            <span class="sub">{{ pending.framework.name }} · {{ pending.file.title }}</span>
+          </div>
+          <span class="arrow" aria-label="mapped to">↔</span>
+          <div class="side">
+            <div class="item-head">
+              <span class="tag">{{ pending.mapping.controlRef }}</span>
+              <a class="title" [routerLink]="['/controls', pending.mapping.controlId]">{{ pending.mapping.title }}</a>
+            </div>
+            @if (pending.mapping.rationale) {
+              <span class="text">{{ pending.mapping.rationale }}</span>
+            }
+          </div>
+        </div>
+        @if (blocked(pending)) {
+          <span class="hint" data-testid="mapping-blocked">Approve the requirement and the control first.</span>
+        }
+      </div>
+      <div class="item-side">
+        <app-review-status-pill [status]="pending.mapping.status" />
+        <app-review-actions [status]="pending.mapping.status" [label]="label(pending)" [reopen]="false" (review)="emit(pending, $event)" />
+      </div>
+    </li>
+  }
+</ul>

@@ -6,6 +6,7 @@ import { CURRENT_USER } from '../../auth/current-user';
 import { LogoMark } from '../logo-mark/logo-mark';
 
 const LIBRARY_PATHS = ['/control-library', '/controls/'];
+const REVIEW_PATH = '/review';
 
 @Component({
   selector: 'app-header',
@@ -25,7 +26,10 @@ export class AppHeader {
     { initialValue: this.sectionOf(this.router.url) },
   );
 
-  private sectionOf(url: string): 'regulatory' | 'library' {
+  private sectionOf(url: string): 'regulatory' | 'library' | 'review' {
+    if (url === REVIEW_PATH || url.startsWith(`${REVIEW_PATH}/`) || url.startsWith(`${REVIEW_PATH}?`)) {
+      return 'review';
+    }
     return LIBRARY_PATHS.some((path) => url.startsWith(path)) ? 'library' : 'regulatory';
   }
 }

@@ -49,12 +49,13 @@ describe('AppHeader', () => {
     expect(user.querySelector('.avatar')?.textContent?.trim()).toBe('CE');
   });
 
-  it('links the two sections', () => {
+  it('links the three sections', () => {
     const links = Array.from(render().querySelectorAll<HTMLAnchorElement>('.sections a'));
 
     expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
       ['Regulatory data', '/authorities'],
       ['Control library', '/control-library'],
+      ['Review', '/review'],
     ]);
   });
 
@@ -68,6 +69,10 @@ describe('AppHeader', () => {
 
   it('highlights Control library on the control pages', async () => {
     expect(current(await renderAt('/controls/9d8c7b6a'))).toEqual(['Control library']);
+  });
+
+  it('highlights Review on the review queue', async () => {
+    expect(current(await renderAt('/review'))).toEqual(['Review']);
   });
 
   it('follows later navigations', async () => {

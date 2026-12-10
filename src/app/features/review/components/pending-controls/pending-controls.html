@@ -1,0 +1,32 @@
+@for (entry of groups(); track entry.group?.id ?? 'ungrouped') {
+  <section class="block" [attr.data-testid]="'group-' + (entry.group?.groupRef ?? 'ungrouped')" [attr.aria-label]="entry.group?.title ?? 'Ungrouped controls'">
+    <div class="block-head">
+      @if (entry.group; as group) {
+        <h3>
+          <a [routerLink]="['/control-library', group.id]"><span class="tag">{{ group.groupRef }}</span> {{ group.title }}</a>
+        </h3>
+      } @else {
+        <h3><a routerLink="/control-library/ungrouped">Ungrouped controls</a></h3>
+      }
+    </div>
+    <ul>
+      @for (control of entry.controls; track control.id) {
+        <li class="item" [attr.data-testid]="'control-' + control.controlRef">
+          <div class="item-body">
+            <div class="item-head">
+              <span class="tag">{{ control.controlRef }}</span>
+              <a class="title" [routerLink]="['/controls', control.id]">{{ control.title }}</a>
+            </div>
+            @if (control.statement) {
+              <span class="text">{{ control.statement }}</span>
+            }
+          </div>
+          <div class="item-side">
+            <app-review-status-pill [status]="control.status" />
+            <app-review-actions [status]="control.status" [label]="control.controlRef" [reopen]="false" (review)="emit(control, $event)" />
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}

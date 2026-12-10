@@ -8,7 +8,7 @@ Shared Angular admin console for all GRaCe-GRC projects: review, configuration a
 > delete files), a file page at `/files/<id>` (its original PDF: upload and download; its requirements as a tree; create and delete requirements; map controls to them) and the control library at `/control-library` (groups and controls; create and delete them) with a
 > control page at `/controls/<id>` (its mapped requirements; map and unmap), loaded from
 > `GET /api/dashboard`. Requirements, controls and mappings show their review status and can be
-> approved, rejected or reopened.
+> approved, rejected or reopened; the review queue at `/review` lists everything pending.
 
 ## Stack
 - Angular (latest stable at setup), TypeScript
@@ -72,6 +72,23 @@ with a counter) → `PUT /api/dashboard/{requirements|controls|mappings}/{id}/re
 dialog closes. A `409` shows the server's message in the dialog (the status is already set, or a
 mapping can only be approved once its requirement and control are approved) and reloads; a `404`
 explains that the item no longer exists and reloads.
+
+## Review queue
+`/review` (the header's **Review** section):
+
+- Counts of the pending requirements, controls and mappings
+- Pending requirements (at every level) grouped by framework (a link to its page, with the
+  authority) and file (a link to the file page); each with its provision, heading (a link to the
+  file page) and text
+- Pending controls and enhancements grouped by control group (a link to the group in the library;
+  nested groups after their parent, ungrouped controls last); each with its reference, title (a
+  link to the control page) and statement
+- Pending mappings as requirement ↔ control (links to the file page and the control page), with the
+  framework, the file and the rationale. A mapping whose requirement or control is not approved
+  yet says "Approve the requirement and the control first."
+- **Approve** and **Reject** on every item, with the same dialog, toasts and errors as on the other
+  pages; after each review the dashboard reloads and the item leaves the queue
+- "Nothing is waiting for review" when the queue is empty, and a short message for an empty section
 
 ## Authority page
 `/authorities/<id>`:
@@ -292,28 +309,37 @@ src/
         │       ├── rationale-form/             presentational: the rationale of a mapping, edited in a dialog
         │       ├── control-picker/             presentational: the searchable control picker with a rationale
         │       └── coverage-bar/               presentational: coverage as a bar, a percentage and mapped/total
-        └── control-library/
-            ├── control-library.routes.ts       feature routes, lazy-loaded at /control-library ('' and ':groupId')
-            │                                   and at /controls (':id')
-            ├── models/                         control-tree (groups and controls in tree order, with their depth),
-            │                                   requirement-option (the provisions to map to),
-            │                                   subtreeIds (a group or control and everything under it),
-            │                                   Create/UpdateControlGroupRequest, Create/UpdateControlRequest, Create/UpdateMappingRequest
-            ├── data-access/control-group-api.ts  POST, PUT and DELETE /api/dashboard/control-groups
-            ├── data-access/control-api.ts      POST, PUT and DELETE /api/dashboard/controls
-            ├── data-access/mapping-api.ts      POST, PUT and DELETE /api/dashboard/mappings
-            ├── data-access/review-api.ts       PUT /api/dashboard/{controls|mappings}/{id}/review
-            ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls, dialogs
-            ├── pages/control-page/             page: breadcrumb, summary, mapped requirements, the map picker and edit dialogs
+        ├── control-library/
+        │   ├── control-library.routes.ts       feature routes, lazy-loaded at /control-library ('' and ':groupId')
+        │   │                                   and at /controls (':id')
+        │   ├── models/                         control-tree (groups and controls in tree order, with their depth),
+        │   │                                   requirement-option (the provisions to map to),
+        │   │                                   subtreeIds (a group or control and everything under it),
+        │   │                                   Create/UpdateControlGroupRequest, Create/UpdateControlRequest, Create/UpdateMappingRequest
+        │   ├── data-access/control-group-api.ts  POST, PUT and DELETE /api/dashboard/control-groups
+        │   ├── data-access/control-api.ts      POST, PUT and DELETE /api/dashboard/controls
+        │   ├── data-access/mapping-api.ts      POST, PUT and DELETE /api/dashboard/mappings
+        │   ├── data-access/review-api.ts       PUT /api/dashboard/{controls|mappings}/{id}/review
+        │   ├── pages/control-library-page/     page: breadcrumb, groups tree, the selected group's controls, dialogs
+        │   ├── pages/control-page/             page: breadcrumb, summary, mapped requirements, the map picker and edit dialogs
+        │   └── components/
+        │       ├── control-group-tree/         presentational: the groups, a link, edit and delete actions per group
+        │       ├── control-table/              presentational: the controls and their enhancements, edit and delete actions
+        │       ├── control-group-form/         presentational: the group create and edit form and its validation
+        │       ├── control-form/               presentational: the control create and edit form, its group and parent choices
+        │       ├── library-delete-dialog/      presentational: the delete confirmation for groups and controls
+        │       ├── mapped-requirement-table/   presentational: a control's mapped requirements, edit and remove actions
+        │       ├── mapping-rationale-form/     presentational: the rationale edit form
+        │       └── requirement-picker/         presentational: the searchable requirement list and rationale
+        └── review/
+            ├── review.routes.ts                feature routes, lazy-loaded at /review
+            ├── models/review-queue.ts          the pending requirements, controls and mappings from the dashboard
+            ├── data-access/review-api.ts       PUT /api/dashboard/{requirements|controls|mappings}/{id}/review
+            ├── pages/review-page/              page: counts, the three lists, the review dialog
             └── components/
-                ├── control-group-tree/         presentational: the groups, a link, edit and delete actions per group
-                ├── control-table/              presentational: the controls and their enhancements, edit and delete actions
-                ├── control-group-form/         presentational: the group create and edit form and its validation
-                ├── control-form/               presentational: the control create and edit form, its group and parent choices
-                ├── library-delete-dialog/      presentational: the delete confirmation for groups and controls
-                ├── mapped-requirement-table/   presentational: a control's mapped requirements, edit and remove actions
-                ├── mapping-rationale-form/     presentational: the rationale edit form
-                └── requirement-picker/         presentational: the searchable requirement list and rationale
+                ├── pending-requirements/       presentational: pending requirements by framework and file
+                ├── pending-controls/           presentational: pending controls by group
+                └── pending-mappings/           presentational: pending mappings as requirement ↔ control
 ```
 
 Colours, fonts and shadows are CSS custom properties in `styles.scss`, with dark values under

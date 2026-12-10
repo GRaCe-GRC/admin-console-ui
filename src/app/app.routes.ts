@@ -15,6 +15,10 @@ export const routes: Routes = [
     loadChildren: () => import('./features/control-library/control-library.routes').then((m) => m.controlRoutes),
   },
   {
+    path: 'review',
+    loadChildren: () => import('./features/review/review.routes').then((m) => m.reviewRoutes),
+  },
+  {
     path: 'frameworks',
     loadChildren: () => import('./features/authorities/authorities.routes').then((m) => m.frameworksRoutes),
   },

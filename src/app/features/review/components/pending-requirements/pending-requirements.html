@@ -1,0 +1,36 @@
+@for (entry of frameworks(); track entry.framework.id) {
+  <section class="block" [attr.data-testid]="'framework-' + entry.framework.id" [attr.aria-label]="entry.framework.name">
+    <div class="block-head">
+      <h3><a [routerLink]="['/frameworks', entry.framework.id]">{{ entry.framework.name }}</a></h3>
+      <span class="sub">{{ entry.authority.name }}</span>
+    </div>
+    @for (pending of entry.files; track pending.file.id) {
+      <div class="file-head" [attr.data-testid]="'file-' + pending.file.id">
+        <a [routerLink]="['/files', pending.file.id]">{{ pending.file.title }}</a>
+      </div>
+      <ul>
+        @for (requirement of pending.requirements; track requirement.id) {
+          <li class="item" [attr.data-testid]="'requirement-' + requirement.provisionRef">
+            <div class="item-body">
+              <div class="item-head">
+                <span class="tag">{{ requirement.provisionRef }}</span>
+                @if (requirement.heading) {
+                  <a class="title" [routerLink]="['/files', pending.file.id]">{{ requirement.heading }}</a>
+                } @else {
+                  <a class="title" [routerLink]="['/files', pending.file.id]">Open in the file</a>
+                }
+              </div>
+              @if (requirement.text) {
+                <span class="text">{{ requirement.text }}</span>
+              }
+            </div>
+            <div class="item-side">
+              <app-review-status-pill [status]="requirement.status" />
+              <app-review-actions [status]="requirement.status" [label]="label(requirement)" [reopen]="false" (review)="emit(requirement, $event)" />
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
