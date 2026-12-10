@@ -32,11 +32,18 @@ export interface DashboardFile {
   sourceUrl: string | null;
   versionLabel: string | null;
   publicationDate: string | null;
+  ingestionStatus: IngestionStatus;
+  contentType: string | null;
+  sizeBytes: number | null;
+  originalFileName: string | null;
+  storedAt: string | null;
   createdAt: string;
   createdBy: string;
   coverage: DashboardCoverage;
   requirements: DashboardRequirement[];
 }
+
+export type IngestionStatus = 'AWAITING_CONTENT' | 'STORED' | 'INGESTED' | 'UNKNOWN';
 
 export interface DashboardRequirement {
   id: string;

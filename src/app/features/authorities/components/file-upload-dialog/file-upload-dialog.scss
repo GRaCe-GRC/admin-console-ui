@@ -1,0 +1,153 @@
+:host {
+  display: block;
+}
+
+.band {
+  height: 4px;
+  background: linear-gradient(90deg, var(--green), var(--blue), var(--violet));
+}
+
+.head {
+  padding: 20px 22px 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+
+    b {
+      color: var(--ink);
+      font-weight: 600;
+    }
+  }
+}
+
+.close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  flex: none;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+}
+
+.body {
+  padding: 14px 22px 4px;
+  display: grid;
+  gap: 10px;
+}
+
+.drop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--line-strong);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+
+  &:hover {
+    border-color: var(--blue);
+  }
+
+  &.invalid {
+    border-color: var(--danger);
+  }
+
+  svg {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    color: var(--link);
+  }
+}
+
+.body:has(input:focus-visible) .drop {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.picked {
+  display: grid;
+  min-width: 0;
+
+  b {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+}
+
+.err {
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+
+  small {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+}
+
+.track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--off-bg);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--green), var(--blue));
+    transition: width 0.15s ease;
+  }
+}
+
+.form-error {
+  margin: 0;
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+}
+
+.foot {
+  padding: 16px 22px 20px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}

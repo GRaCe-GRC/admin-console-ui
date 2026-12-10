@@ -2,13 +2,14 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DashboardMappedControl, DashboardRequirement } from '../../../../core/dashboard/dashboard';
+import { DashboardFile, DashboardMappedControl, DashboardRequirement } from '../../../../core/dashboard/dashboard';
 import { DashboardStore } from '../../../../core/dashboard/dashboard-store';
 import { detailOf, fieldErrorsOf } from '../../../../core/http/problem-detail';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { ControlPick, ControlPicker } from '../../components/control-picker/control-picker';
 import { CoverageBar } from '../../components/coverage-bar/coverage-bar';
 import { FileForm } from '../../components/file-form/file-form';
+import { FileUploadDialog } from '../../components/file-upload-dialog/file-upload-dialog';
 import { MappedControlsPanel } from '../../components/mapped-controls-panel/mapped-controls-panel';
 import { RationaleForm } from '../../components/rationale-form/rationale-form';
 import { RequirementDeleteDialog } from '../../components/requirement-delete-dialog/requirement-delete-dialog';
@@ -17,7 +18,7 @@ import { RequirementTree } from '../../components/requirement-tree/requirement-t
 import { FileApi } from '../../data-access/file-api';
 import { MappingApi } from '../../data-access/mapping-api';
 import { RequirementApi } from '../../data-access/requirement-api';
-import { UpdateFileRequest, requirementCount } from '../../models/file';
+import { UpdateFileRequest, awaitsContent, contentUrl, formatBytes, requirementCount, statusLabel, statusTone, uploadErrorMessage } from '../../models/file';
 import { UpdateMappingRequest, allControls } from '../../models/mapping';
 import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions } from '../../models/requirement';
 
@@ -28,6 +29,7 @@ import { CreateRequirementRequest, UpdateRequirementRequest, requirementOptions 
     CoverageBar,
     DatePipe,
     FileForm,
+    FileUploadDialog,
     MappedControlsPanel,
     RationaleForm,
     RequirementDeleteDialog,
@@ -54,6 +56,8 @@ export class FilePage implements OnInit {
   private readonly rationaleDialog = viewChild<ElementRef<HTMLDialogElement>>('rationaleDialog');
   private readonly fileForm = viewChild(FileForm);
   private readonly fileDialog = viewChild<ElementRef<HTMLDialogElement>>('fileDialog');
+  private readonly uploadForm = viewChild(FileUploadDialog);
+  private readonly uploadDialog = viewChild<ElementRef<HTMLDialogElement>>('uploadDialog');
 
   readonly id = input.required<string>();
 
@@ -94,6 +98,27 @@ export class FilePage implements OnInit {
   protected readonly controls = computed(() => allControls(this.store.dashboard()));
   protected readonly mappedIds = computed(() => this.selected()?.mappedControls.map((mapping) => mapping.controlId) ?? []);
   protected readonly allMapped = computed(() => this.requirements().every((requirement) => this.isCovered(requirement)));
+
+  protected readonly canUpload = computed(() => {
+    const file = this.file();
+    return file ? awaitsContent(file) : false;
+  });
+  protected readonly status = computed(() => {
+    const file = this.file();
+    return file ? { label: statusLabel(file.ingestionStatus), tone: statusTone(file.ingestionStatus) } : null;
+  });
+  protected readonly sizeLabel = computed(() => {
+    const size = this.file()?.sizeBytes;
+    return size === null || size === undefined ? null : formatBytes(size);
+  });
+  protected readonly downloadUrl = computed(() => {
+    const file = this.file();
+    return file && this.sizeLabel() !== null ? contentUrl(file) : null;
+  });
+  protected readonly uploadTarget = signal<DashboardFile | null>(null);
+  protected readonly uploading = signal(false);
+  protected readonly uploadProgress = signal<number | null>(null);
+  protected readonly uploadError = signal<string | null>(null);
 
   protected readonly editingFile = signal<UpdateFileRequest | null>(null);
   protected readonly fileSubmitting = signal(false);
@@ -170,6 +195,51 @@ export class FilePage implements OnInit {
           this.fileError.set(detailOf(error) ?? 'The file could not be saved.');
         } else {
           this.fileError.set('The file could not be saved. Try again later.');
+        }
+      },
+    });
+  }
+
+  protected openUpload(file: DashboardFile): void {
+    this.uploadTarget.set(file);
+    this.uploadError.set(null);
+    this.uploadProgress.set(null);
+    this.uploadForm()?.reset();
+    this.uploadDialog()?.nativeElement.showModal();
+    this.uploadForm()?.focus();
+  }
+
+  protected closeUpload(): void {
+    this.uploadDialog()?.nativeElement.close();
+  }
+
+  protected keepUploadOpen(event: Event): void {
+    if (this.uploading()) {
+      event.preventDefault();
+    }
+  }
+
+  protected upload(content: File): void {
+    const file = this.uploadTarget();
+    if (!file) {
+      return;
+    }
+    this.uploading.set(true);
+    this.uploadProgress.set(0);
+    this.uploadError.set(null);
+    this.fileApi.upload(file.id, content).subscribe({
+      next: (progress) => this.uploadProgress.set(progress),
+      complete: () => {
+        this.uploading.set(false);
+        this.closeUpload();
+        this.notifications.show('Original uploaded');
+        this.store.reload();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.uploading.set(false);
+        this.uploadError.set(uploadErrorMessage(error));
+        if (error.status === 404 || error.status === 409) {
+          this.store.reload();
         }
       },
     });

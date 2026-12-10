@@ -1,0 +1,70 @@
+<div class="band"></div>
+<div class="head">
+  <div>
+    <h2 id="file-upload-title">Upload the original</h2>
+    @if (file(); as current) {
+      <p data-testid="upload-sub">The PDF of <b>{{ current.title }}</b>. A file keeps one original: a new version needs a new file.</p>
+    }
+  </div>
+  <button class="close" type="button" aria-label="Close" data-testid="upload-close" [disabled]="uploading()" (click)="cancelled.emit()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  </button>
+</div>
+
+<div class="body">
+  <label class="drop" [class.invalid]="problem()" for="file-upload-input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 3v5h5M12 18v-6M9 14l3-3 3 3" />
+    </svg>
+    @if (chosen(); as picked) {
+      <span class="picked" data-testid="upload-chosen">
+        <b>{{ picked.name }}</b>
+        <small>{{ size(picked.size) }}</small>
+      </span>
+    } @else {
+      <span class="picked">
+        <b>Choose a PDF</b>
+        <small>At most 50 MB</small>
+      </span>
+    }
+  </label>
+  <input
+    #picker
+    id="file-upload-input"
+    class="visually-hidden"
+    type="file"
+    name="file"
+    accept=".pdf,application/pdf"
+    data-testid="upload-input"
+    [disabled]="uploading()"
+    [attr.aria-invalid]="problem() ? true : null"
+    [attr.aria-describedby]="problem() ? 'file-upload-problem' : null"
+    (change)="choose($event)"
+  />
+  @if (problem(); as message) {
+    <span class="err" id="file-upload-problem" data-testid="upload-problem">{{ message }}</span>
+  }
+
+  @if (uploading()) {
+    <div class="progress" data-testid="upload-progress">
+      <div class="track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progress() ?? 0">
+        <i [style.width.%]="progress() ?? 0"></i>
+      </div>
+      <small>{{ progress() ?? 0 }}%</small>
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p class="form-error" role="alert" data-testid="upload-error">{{ message }}</p>
+  }
+</div>
+
+<div class="foot">
+  <button class="btn" type="button" data-testid="upload-cancel" [disabled]="uploading()" (click)="cancelled.emit()">Cancel</button>
+  <button class="btn primary" type="button" data-testid="upload-submit" [disabled]="uploading() || !chosen()" (click)="submit()">
+    {{ uploading() ? 'Uploading…' : 'Upload' }}
+  </button>
+</div>

@@ -20,6 +20,11 @@ describe('FileTable', () => {
     sourceUrl: 'https://eur-lex.europa.eu/eli/reg/2022/2554/oj',
     versionLabel: 'OJ L 333',
     publicationDate: '2022-12-27',
+    ingestionStatus: 'AWAITING_CONTENT',
+    contentType: null,
+    sizeBytes: null,
+    originalFileName: null,
+    storedAt: null,
     createdAt: '2026-10-03T09:00:00Z',
     createdBy: 'admin-console',
     coverage: { mapped: 1, total: 3 },
@@ -45,7 +50,7 @@ describe('FileTable', () => {
   it('shows the title with its short id, version, publication date, requirements, coverage and source', () => {
     render([file]);
 
-    const [title, version, published, requirements, coverage, source] = cells(0);
+    const [title, version, published, , requirements, coverage, source] = cells(0);
     expect(title.querySelector('.name')?.textContent?.trim()).toBe('DORA (EUR-Lex)');
     expect(title.querySelector('.name-id')?.textContent?.trim()).toBe('5e4d3c2b');
     expect(version.querySelector('.tag')?.textContent?.trim()).toBe('OJ L 333');
@@ -70,13 +75,13 @@ describe('FileTable', () => {
   it('counts one requirement in the singular', () => {
     render([{ ...file, requirements: [article] }]);
 
-    expect(cells(0)[3].textContent?.trim()).toBe('1 requirement');
+    expect(cells(0)[4].textContent?.trim()).toBe('1 requirement');
   });
 
   it('leaves out a missing version, publication date and source', () => {
     render([{ ...file, versionLabel: null, publicationDate: null, sourceUrl: null, requirements: [], coverage: { mapped: 0, total: 0 } }]);
 
-    const [, version, published, requirements, coverage, source] = cells(0);
+    const [, version, published, , requirements, coverage, source] = cells(0);
     expect(version.querySelector('.tag')).toBeNull();
     expect(published.textContent?.trim()).toBe('');
     expect(requirements.textContent?.trim()).toBe('0 requirements');
@@ -115,5 +120,39 @@ describe('FileTable', () => {
       'This framework has no files yet. Use the + button to add one.',
     );
     expect(element.querySelector('table')).toBeNull();
+  });
+
+  it('shows the status of the original and its size once stored', () => {
+    render([
+      file,
+      { ...file, id: '6f5e4d3c-0000-4000-8000-000000000002', ingestionStatus: 'STORED', sizeBytes: 1258291, originalFileName: 'dora.pdf' },
+      { ...file, id: '7a6b5c4d-0000-4000-8000-000000000003', ingestionStatus: 'INGESTED', sizeBytes: 2048 },
+      { ...file, id: '8b7c6d5e-0000-4000-8000-000000000004', ingestionStatus: 'UNKNOWN' },
+    ]);
+
+    const originals = Array.from(element.querySelectorAll('tbody tr')).map((row) => row.querySelectorAll('td')[3]);
+    expect(originals.map((cell) => cell.querySelector('.pill')?.textContent?.trim())).toEqual(['Awaiting content', 'Stored', 'Ingested', 'Unknown']);
+    expect(originals.map((cell) => Array.from(cell.querySelector('.pill')!.classList))).toEqual([
+      ['pill', 'warn'],
+      ['pill', 'info'],
+      ['pill', 'ok'],
+      ['pill', 'off'],
+    ]);
+    expect(originals.map((cell) => cell.querySelector('.size')?.textContent?.trim() ?? null)).toEqual([null, '1.2 MB', '2.0 KB', null]);
+  });
+
+  it('offers an upload only for a file awaiting its original and emits it', () => {
+    const stored: DashboardFile = { ...file, id: '6f5e4d3c-0000-4000-8000-000000000002', ingestionStatus: 'STORED', sizeBytes: 10 };
+    render([file, stored]);
+    const uploads: DashboardFile[] = [];
+    fixture.componentInstance.upload.subscribe((value) => uploads.push(value));
+
+    expect(element.querySelector('[data-testid="upload-6f5e4d3c"]')).toBeNull();
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="upload-5e4d3c2b"]')!;
+    expect(button.getAttribute('aria-label')).toBe('Upload the PDF of DORA (EUR-Lex)');
+    expect(button.title).toBe('Upload PDF');
+    button.click();
+
+    expect(uploads).toEqual([file]);
   });
 });

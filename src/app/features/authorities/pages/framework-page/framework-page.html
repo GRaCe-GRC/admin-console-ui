@@ -72,7 +72,7 @@
           </svg>
         </button>
       </div>
-      <app-file-table [files]="files()" (edit)="openEdit($event)" (remove)="askToDelete($event)" />
+      <app-file-table [files]="files()" (edit)="openEdit($event)" (remove)="askToDelete($event)" (upload)="openUpload($event)" />
     </section>
 
     <dialog #createDialog class="dialog" aria-labelledby="file-create-title" data-testid="create-dialog">
@@ -85,6 +85,17 @@
         (create)="create($event)"
         (save)="save($event)"
         (cancelled)="closeCreate()"
+      />
+    </dialog>
+
+    <dialog #uploadDialog class="dialog" aria-labelledby="file-upload-title" data-testid="upload-dialog" (cancel)="keepUploadOpen($event)">
+      <app-file-upload-dialog
+        [file]="uploadTarget()"
+        [uploading]="uploading()"
+        [progress]="uploadProgress()"
+        [error]="uploadError()"
+        (upload)="upload($event)"
+        (cancelled)="closeUpload()"
       />
     </dialog>
 
