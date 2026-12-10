@@ -9,6 +9,8 @@ import { DashboardApi } from '../../../../core/dashboard/dashboard-api';
 import { Notifications } from '../../../../core/notifications/notifications';
 import { ControlApi } from '../../data-access/control-api';
 import { ControlGroupApi } from '../../data-access/control-group-api';
+import { ReviewApi } from '../../data-access/review-api';
+import { ReviewRequest } from '../../../../shared/review/review-status';
 import { CreateControlRequest, UpdateControlRequest } from '../../models/control';
 import { CreateControlGroupRequest, UpdateControlGroupRequest } from '../../models/control-group';
 import { ControlLibraryPage } from './control-library-page';
@@ -74,6 +76,7 @@ describe('ControlLibraryPage', () => {
   let createControl: ReturnType<typeof vi.fn<(request: CreateControlRequest) => Observable<void>>>;
   let deleteControl: ReturnType<typeof vi.fn<(id: string) => Observable<void>>>;
   let show: ReturnType<typeof vi.fn<(text: string) => void>>;
+  let review: ReturnType<typeof vi.fn<(kind: 'control' | 'mapping', id: string, request: ReviewRequest) => Observable<void>>>;
   let navigate: MockInstance<Router['navigate']>;
   let fixture: ComponentFixture<ControlLibraryPage>;
   let page: HTMLElement;
@@ -168,6 +171,7 @@ describe('ControlLibraryPage', () => {
     createControl = vi.fn<(request: CreateControlRequest) => Observable<void>>(() => of(undefined));
     deleteControl = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
     show = vi.fn<(text: string) => void>();
+    review = vi.fn<(kind: 'control' | 'mapping', id: string, request: ReviewRequest) => Observable<void>>(() => of(undefined));
     TestBed.configureTestingModule({
       imports: [ControlLibraryPage],
       providers: [
@@ -176,6 +180,7 @@ describe('ControlLibraryPage', () => {
         { provide: ControlGroupApi, useValue: { create: createGroup, update: updateGroup, delete: deleteGroup } },
         { provide: ControlApi, useValue: { create: createControl, update: updateControl, delete: deleteControl } },
         { provide: Notifications, useValue: { show } },
+        { provide: ReviewApi, useValue: { review } },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -836,6 +841,78 @@ describe('ControlLibraryPage', () => {
       await click('delete-control-AC-2');
       expect(page.querySelector('[data-testid="library-delete-error"]')).toBeNull();
       expect(deleteControl).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('reviews', () => {
+    async function press(selector: string, testId: string): Promise<void> {
+      page.querySelector<HTMLButtonElement>(`${selector} [data-testid="${testId}"]`)!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    async function submitReview(comment = ''): Promise<void> {
+      const textarea = page.querySelector<HTMLTextAreaElement>('#review-comment')!;
+      textarea.value = comment;
+      textarea.dispatchEvent(new Event('input'));
+      page.querySelector('[data-testid="review-dialog"] form')!.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function reviewDialog(): HTMLDialogElement {
+      return page.querySelector<HTMLDialogElement>('[data-testid="review-dialog"]')!;
+    }
+
+    it('approves a pending control from the table, then confirms and reloads', async () => {
+      get.mockReturnValue(dashboardOf([{ ...ac, controls: [{ ...ac2, status: 'PENDING' }, ac6] }, ia]));
+      await render('g-ac');
+
+      await press('[data-testid="control-AC-2"]', 'review-approve');
+      expect(reviewDialog().open).toBe(true);
+      expect(page.querySelector('#review-title')?.textContent?.trim()).toBe('Approve control');
+      expect(text('review-subject')).toBe('AC-2 Account Management');
+      await submitReview('Reviewed with the owner.');
+
+      expect(review).toHaveBeenCalledWith('control', 'c-ac2', { status: 'APPROVED', comment: 'Reviewed with the owner.' });
+      expect(show).toHaveBeenCalledWith('Control approved');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(reviewDialog().open).toBe(false);
+    });
+
+    it('shows a 409 in the dialog and reloads', async () => {
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'Control c-ac2 is already REJECTED.' } })));
+      get.mockReturnValue(dashboardOf([{ ...ac, controls: [{ ...ac2, status: 'PENDING' }, ac6] }, ia]));
+      await render('g-ac');
+
+      await press('[data-testid="control-AC-2"]', 'review-reject');
+      await submitReview();
+
+      expect(reviewDialog().open).toBe(true);
+      expect(text('review-error')).toBe('Control c-ac2 is already REJECTED.');
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('explains a 404 and reloads, and other failures without reloading', async () => {
+      get.mockReturnValue(dashboardOf([{ ...ac, controls: [{ ...ac2, status: 'PENDING' }, ac6] }, ia]));
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await render('g-ac');
+
+      await press('[data-testid="control-AC-2"]', 'review-approve');
+      await submitReview();
+      expect(text('review-error')).toBe('This control no longer exists. The page has been refreshed.');
+      expect(get).toHaveBeenCalledTimes(2);
+
+      review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
+      await submitReview();
+      expect(text('review-error')).toBe('The review could not be saved. Try again later.');
+      expect(get).toHaveBeenCalledTimes(2);
+
+      await press('[data-testid="review-dialog"]', 'review-cancel');
+      expect(reviewDialog().open).toBe(false);
     });
   });
 });

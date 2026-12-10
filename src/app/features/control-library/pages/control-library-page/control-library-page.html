@@ -54,7 +54,7 @@
             </button>
           }
         </div>
-        <app-control-table [rows]="rows()" [emptyText]="emptyText()" (edit)="openControlEdit($event)" (remove)="askToDeleteControl($event)" />
+        <app-control-table [rows]="rows()" [emptyText]="emptyText()" (edit)="openControlEdit($event)" (remove)="askToDeleteControl($event)" (review)="reviewControl($event)" />
       </section>
     </div>
   }
@@ -87,6 +87,10 @@
       (save)="saveControl($event)"
       (cancelled)="closeControlCreate()"
     />
+  </dialog>
+
+  <dialog #reviewDialog class="dialog" aria-labelledby="review-title" data-testid="review-dialog">
+    <app-review-dialog [target]="reviewTarget()" [submitting]="reviewing()" [error]="reviewError()" (submitted)="submitReview($event)" (cancelled)="closeReview()" />
   </dialog>
 
   <dialog #deleteDialog class="dialog" aria-labelledby="library-delete-title" data-testid="delete-dialog">

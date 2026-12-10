@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { DashboardMappedControl, DashboardRequirement } from '../../../../core/dashboard/dashboard';
+import { ReviewTarget } from '../../../../shared/review/review-status';
 import { MappedControlsPanel } from './mapped-controls-panel';
 
 describe('MappedControlsPanel', () => {
@@ -150,6 +151,24 @@ describe('MappedControlsPanel', () => {
     button.click();
 
     expect(edited).toEqual([ia2]);
+  });
+
+  it('emits the requirement and mapping reviews with a label for the dialog', () => {
+    render({ ...article, status: 'PENDING', mappedControls: [{ ...ac2, status: 'PENDING' }, { ...ia2, status: 'REJECTED' }] });
+    const reviews: ReviewTarget[] = [];
+    fixture.componentInstance.review.subscribe((value) => reviews.push(value));
+
+    const button = (selector: string, testId: string) => element.querySelector<HTMLButtonElement>(`${selector} [data-testid="${testId}"]`)!;
+    expect(button('[data-testid="panel-review"]', 'review-approve').getAttribute('aria-label')).toBe('Approve Art. 5(1) Management body responsibility');
+    button('[data-testid="panel-review"]', 'review-approve').click();
+    button('[data-testid="mapping-AC-2"]', 'review-reject').click();
+    button('[data-testid="mapping-IA-2"]', 'review-reopen').click();
+
+    expect(reviews).toEqual([
+      { kind: 'requirement', id: article.id, label: 'Art. 5(1) Management body responsibility', status: 'APPROVED' },
+      { kind: 'mapping', id: ac2.mappingId, label: 'Art. 5(1) ↔ AC-2 Account Management', status: 'REJECTED' },
+      { kind: 'mapping', id: 'm2', label: 'Art. 5(1) ↔ IA-2 Identification', status: 'PENDING' },
+    ]);
   });
 
   it('shows an error', () => {

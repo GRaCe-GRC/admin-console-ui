@@ -24,7 +24,8 @@
       }
       <div class="review-row" data-testid="panel-review">
         <app-review-status-pill [status]="current.status" />
-        <app-review-details [review]="current" />
+        <app-review-actions [status]="current.status" [label]="requirementLabel(current)" (review)="reviewRequirement(current, $event)" />
+        <app-review-details class="review-meta" [review]="current" />
       </div>
       @if (error(); as message) {
         <p class="form-error" role="alert" data-testid="panel-error">{{ message }}</p>
@@ -39,6 +40,7 @@
                 <span class="r" [class.none]="!mapping.rationale">{{ mapping.rationale || 'No rationale recorded' }}</span>
                 <div class="map-review">
                   <app-review-status-pill [status]="mapping.status" />
+                  <app-review-actions [status]="mapping.status" [label]="mappingLabel(current, mapping)" (review)="reviewMapping(current, mapping, $event)" />
                   @if (mapping.reviewedAt) {
                     <app-review-details [review]="mapping" [compact]="true" />
                   }

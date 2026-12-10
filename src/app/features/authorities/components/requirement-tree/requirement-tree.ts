@@ -1,6 +1,13 @@
 import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { DashboardRequirement } from '../../../../core/dashboard/dashboard';
+import { ReviewActions } from '../../../../shared/review/review-actions/review-actions';
 import { ReviewStatusPill } from '../../../../shared/review/review-status-pill/review-status-pill';
+import { ReviewDecision } from '../../../../shared/review/review-status';
+
+export interface RequirementReview {
+  requirement: DashboardRequirement;
+  status: ReviewDecision;
+}
 
 interface TreeRow {
   requirement: DashboardRequirement;
@@ -14,7 +21,7 @@ interface TreeRow {
 
 @Component({
   selector: 'app-requirement-tree',
-  imports: [ReviewStatusPill],
+  imports: [ReviewActions, ReviewStatusPill],
   templateUrl: './requirement-tree.html',
   styleUrl: './requirement-tree.scss',
 })
@@ -27,6 +34,7 @@ export class RequirementTree {
   readonly selected = output<DashboardRequirement>();
   readonly edit = output<DashboardRequirement>();
   readonly remove = output<DashboardRequirement>();
+  readonly review = output<RequirementReview>();
 
   private readonly overrides = signal<ReadonlyMap<string, boolean>>(new Map());
   private readonly activeId = signal<string | null>(null);
@@ -58,7 +66,9 @@ export class RequirementTree {
   protected onClick(row: TreeRow, event: MouseEvent): void {
     this.activeId.set(row.requirement.id);
     const target = event.target as HTMLElement;
-    if (target.closest('.icon-btn.edit')) {
+    if (target.closest('app-review-actions')) {
+      return;
+    } else if (target.closest('.icon-btn.edit')) {
       this.edit.emit(row.requirement);
     } else if (target.closest('.icon-btn')) {
       this.remove.emit(row.requirement);
@@ -111,6 +121,13 @@ export class RequirementTree {
           return;
         }
         this.edit.emit(row.requirement);
+        break;
+      case 'a':
+      case 'r':
+        if (event.ctrlKey || event.metaKey || event.altKey || row.requirement.status !== 'PENDING') {
+          return;
+        }
+        this.review.emit({ requirement: row.requirement, status: event.key === 'a' ? 'APPROVED' : 'REJECTED' });
         break;
       default:
         return;

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { DashboardMappedRequirement } from '../../../../core/dashboard/dashboard';
-import { MappedRequirementTable } from './mapped-requirement-table';
+import { MappedRequirementTable, MappingReview } from './mapped-requirement-table';
 
 describe('MappedRequirementTable', () => {
   const art51: DashboardMappedRequirement = {
@@ -52,7 +52,7 @@ describe('MappedRequirementTable', () => {
       'Digital Operational Resilience ActEuropean Banking Authority',
       'Art. 5(1) Management body DORA (EUR-Lex)',
       'Least privilege is part of the ICT risk framework.',
-      'Approved',
+      'Approved Reopen',
       '',
     ]);
   });
@@ -68,7 +68,7 @@ describe('MappedRequirementTable', () => {
     expect(review.querySelector('[data-testid="review-by"]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Rejected by admin-console on 10 Dec 2026, 09:30 UTC');
     expect(review.querySelector('[data-testid="review-comment"]')?.textContent?.trim()).toBe('Wrong article.');
     expect(element.querySelector('[data-testid="mapping-review-Art. 5(1)"] .review.compact')).not.toBeNull();
-    expect(text('mapping-review-Art. 9')).toBe('Pending review');
+    expect(text('mapping-review-Art. 9')).toBe('Pending review Approve Reject');
     expect(element.querySelector('[data-testid="mapping-review-Art. 9"] app-review-details')).toBeNull();
   });
 
@@ -117,5 +117,24 @@ describe('MappedRequirementTable', () => {
     button.click();
 
     expect(edited).toEqual([art51]);
+  });
+
+  it('emits the review of a mapping: Approve and Reject while pending, Reopen once decided', () => {
+    const pending = { ...art51, status: 'PENDING' as const };
+    render([pending, art9]);
+    const reviews: MappingReview[] = [];
+    fixture.componentInstance.review.subscribe((value) => reviews.push(value));
+
+    const button = (ref: string, testId: string) => element.querySelector<HTMLButtonElement>(`[data-testid="mapping-${ref}"] [data-testid="${testId}"]`)!;
+    expect(button('Art. 5(1)', 'review-approve').getAttribute('aria-label')).toBe('Approve mapping to Art. 5(1)');
+    button('Art. 5(1)', 'review-approve').click();
+    button('Art. 5(1)', 'review-reject').click();
+    button('Art. 9', 'review-reopen').click();
+
+    expect(reviews).toEqual([
+      { mapping: pending, status: 'APPROVED' },
+      { mapping: pending, status: 'REJECTED' },
+      { mapping: art9, status: 'PENDING' },
+    ]);
   });
 });

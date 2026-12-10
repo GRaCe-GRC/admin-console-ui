@@ -1,0 +1,57 @@
+<div class="band" [class]="target()?.status ?? ''"></div>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="head">
+    <div>
+      <h2 id="review-title">{{ title() }}</h2>
+      @if (target(); as current) {
+        <p data-testid="review-subject">{{ current.label }}</p>
+      }
+    </div>
+    <button class="close" type="button" aria-label="Close" data-testid="review-close" (click)="cancelled.emit()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="field" [class.invalid]="tooLong()">
+      <label for="review-comment">Comment <small>(optional)</small></label>
+      <textarea
+        #commentInput
+        id="review-comment"
+        name="comment"
+        formControlName="comment"
+        placeholder="Why you made this decision"
+        aria-describedby="review-comment-hint review-comment-count"
+        [attr.aria-invalid]="tooLong() ? true : null"
+      ></textarea>
+      <div class="meta">
+        @if (tooLong()) {
+          <span class="err" data-testid="review-comment-error">The comment can be at most {{ max }} characters.</span>
+        } @else {
+          <span class="hint" id="review-comment-hint" data-testid="review-hint">{{ hint() }}</span>
+        }
+        <span class="count" id="review-comment-count" [class.over]="tooLong()" data-testid="review-count">{{ length() }}/{{ max }}</span>
+      </div>
+    </div>
+
+    @if (error(); as message) {
+      <p class="form-error" role="alert" data-testid="review-error">{{ message }}</p>
+    }
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button" data-testid="review-cancel" (click)="cancelled.emit()">Cancel</button>
+    <button
+      class="btn"
+      type="submit"
+      [class.primary]="target()?.status !== 'REJECTED'"
+      [class.danger]="target()?.status === 'REJECTED'"
+      [disabled]="submitting() || tooLong() || !target()"
+      data-testid="review-submit"
+    >
+      {{ action() }}
+    </button>
+  </div>
+</form>
